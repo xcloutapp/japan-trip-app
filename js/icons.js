@@ -59,6 +59,8 @@ export const chevron = (s = 20) => stroke('M9 5 L16 12 L9 19', s, 2.4);
 export const external = (s = 18) => stroke('M14 4 H20 V10 M20 4 L11 13 M18 14 V19 A1 1 0 0 1 17 20 H5 A1 1 0 0 1 4 19 V7 A1 1 0 0 1 5 6 H10', s, 2.2);
 
 export const tab = {
+  today: stroke('M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.6 5.6 L7 7 M17 17 L18.4 18.4 M5.6 18.4 L7 17 M17 7 L18.4 5.6 M12 8 A4 4 0 1 0 12.01 8 Z', 26, 2),
+  days: stroke('M4 6 H20 V20 H4 Z M4 10 H20 M8 3.5 V7.5 M16 3.5 V7.5 M8 14 H10 M14 14 H16 M8 17 H10', 26, 2),
   home: stroke('M3 11 L12 4 L21 11 M5 9.5 V20 H10 V14 H14 V20 H19 V9.5', 26, 2),
   trip: stroke('M5 17 H19 M7 17 V8 Q7 5 10 5 H14 Q17 5 17 8 V17 M7 11 H17 M8 20 L10 17 M16 20 L14 17', 26, 2),
   bags: stroke('M6 8 H18 A1.5 1.5 0 0 1 19.5 9.5 V19 A1.5 1.5 0 0 1 18 20.5 H6 A1.5 1.5 0 0 1 4.5 19 V9.5 A1.5 1.5 0 0 1 6 8 Z M9 8 V5 H15 V8 M9.5 12 V17 M14.5 12 V17', 26, 2),

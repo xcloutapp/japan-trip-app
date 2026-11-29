@@ -113,14 +113,16 @@ function home() {
   return `<div class="screen">
     <header class="hero">
       <div class="sun"></div>
-      <a class="hero-gear" href="#/settings" aria-label="Settings">${I.gear(26)}</a>
+      <a class="hero-me" href="#/settings" aria-label="Settings, parent mode and passports">${S.me() ? esc(S.me()) : 'Who are you?'} ${I.gear(20)}</a>
       <p class="who">${esc(T.families)}</p>
       <h1>${esc(T.title)}</h1>
       ${heroBottom}
     </header>
     ${nextCard}
+    ${myTicketCard(t)}
     ${homeMornings(t)}
     ${todayBlock}
+    ${latestMessage()}
     <div class="tiles">
       <a class="big-tile" href="#/trip" style="background:var(--blue);color:#FFFFFF">${I.bulletTrain(64)}<span>Getting around</span></a>
       <a class="big-tile" href="#/days" style="background:var(--teal);color:#FFFFFF">${I.tripMap(52)}<span>Day by day</span></a>
@@ -129,7 +131,7 @@ function home() {
       <a class="wide-tile" href="#/places"><img src="${placeImg}" alt=""><span>Places and big days</span></a>
       <a class="big-tile small" href="#/phrases" style="background:#D6F1F8"><span class="say" lang="ja">こんにちは</span><span>Phrases and translate</span></a>
     </div>
-    ${familyTiles()}
+    ${pushOn() ? '' : `<div class="section">${remindCard().replace('class="note', 'class="note flush')}</div>`}
     <div class="section">
       <a class="card card-link money-link" href="#/money"><span class="money-icon">¥</span><span class="grow"><span class="title" style="display:block">Money converter</span><span class="sub" style="display:block">Yen to Australian dollars, and back</span></span>${I.chevron()}</a>
     </div>
@@ -147,17 +149,37 @@ function home() {
       <a class="row section-link" href="#/weather"><span class="section-title grow" style="margin:0">${during ? 'Weather today and tomorrow' : 'Weather in Japan'}</span><span class="more">All days ${I.chevron(16)}</span></a>
       <div class="stack tight" data-weather="next" style="margin-top:10px"><p class="sub">Loading the weather…</p></div>
     </div>
-    ${todo.length ? `<div class="section">
-      <p class="section-title">Still to book</p>
+    ${todo.length && isGrownUp() ? `<div class="section">
+      <p class="section-title">Still to book (parents)</p>
       <a class="card card-link" href="#/tickets">
         <span class="num-badge">${todo.length}</span>
         <span class="grow" style="font-size:15px">${esc(summariseTodo(todo))}</span>
         ${I.chevron()}
       </a></div>` : ''}
-    <div class="section"><div class="link-row" style="justify-content:center;margin:0"><a href="#/mornings">${I.clock(20)} Morning plans</a><a href="#/parent">${I.lock(18)} ${S.parent() ? `Parent mode (${esc(S.parent())})` : 'Parent mode'}</a><a href="#/settings">${I.gear(18)} Settings</a></div></div>
+    <div class="section"><div class="link-row" style="justify-content:center;margin:0"><a href="#/mornings">${I.clock(20)} Morning plans</a><a href="#/settings">${I.gear(18)} Settings and parent mode</a></div></div>
     <p class="small-print" style="margin-top:12px">Trip details updated ${fmt(T.updated)}</p>
     <div class="end-space"></div>
   </div>`;
+}
+
+const isGrownUp = () => !!S.parent() || (T.parents || []).includes(S.me());
+
+// Your own ticket for today, or the next one with your seat, so it is one tap from opening the app.
+function myTicketCard(t) {
+  const me = S.me();
+  if (!me) return '';
+  const k = T.tickets.find((x) => x.date >= t && (x.seats || []).some((s) => s.name === me));
+  if (!k || (k.date !== t && daysBetween(t, k.date) > 1)) return '';
+  const s = k.seats.find((x) => x.name === me);
+  return `<div class="section"><a class="card card-link my-ticket" href="#/ticket/${k.id}">${I.kindTile(k.kind, 52)}<span class="grow"><span class="eyebrow" style="display:block">Your ticket · ${k.date === t ? 'today' : 'tomorrow'}</span><span class="title" style="display:block;margin-top:2px">${esc(k.title)}</span><span class="sub" style="display:block">Car ${esc(s.car)}, seat ${esc(s.seat)}. Tap to show the code.</span></span>${I.chevron()}</a></div>`;
+}
+
+function latestMessage() {
+  const list = S.messages();
+  const m = list[list.length - 1];
+  const n = unread();
+  if (!m) return '';
+  return `<div class="section"><a class="card card-link" href="#/chat">${I.chat(36)}<span class="grow"><span class="eyebrow" style="display:block">${n ? `${n} new message${n > 1 ? 's' : ''}` : 'Latest message'}</span><span class="sub" style="display:block;color:var(--ink)"><b>${esc(m.from)}:</b> ${esc(m.text.length > 90 ? `${m.text.slice(0, 88)}…` : m.text)}</span></span>${I.chevron()}</a></div>`;
 }
 
 function homeMornings(t) {
@@ -537,13 +559,15 @@ function tickets() {
   const nights = T.hotels.reduce((n, h) => n + daysBetween(h.checkIn, h.checkOut), 0);
   return `<div class="screen">
     ${header('Tickets', 'Booking numbers, tickets and what is still to book', '#FFC93C', true)}
+    ${myTicketCard(today())}
     <div class="section"><p class="section-title">Our tickets</p><div class="stack">
       ${T.tickets.map((k) => `<a class="card tk card-link" href="#/ticket/${k.id}">${I.kindTile(k.kind, 56)}<div class="grow"><p class="eyebrow">${fmt(k.date)}</p><p class="title" style="margin-top:2px">${esc(k.title)}</p>${k.refs && k.refs[0] ? `<p class="ref-line">${esc(k.refs[0].value)}</p>` : `<p class="sub">${esc(k.detail)}</p>`}${k.print ? `<span class="print-flag">${I.printer()} Print before we go</span>` : ''}</div>${I.chevron()}</a>`).join('')}
       <a class="card tk card-link" href="#/hotels" style="align-items:center">${I.hotel(48)}<span class="grow"><span class="title" style="display:block">All ${T.hotels.length} hotels</span><span class="sub" style="display:block">${nights} nights for all 8, booked on Booking.com.</span></span>${I.chevron()}</a>
     </div></div>
-    ${todo.length ? `<div class="section"><p class="section-title">Still to book (${todo.length})</p><div class="stack">
+    ${todo.length && isGrownUp() ? `<div class="section"><p class="section-title">Still to book (${todo.length}, parents)</p><div class="stack">
       ${todo.map((b) => `<a class="card card-link" href="#/journey/${b.journey.id}">${I.kindTile(b.journey.kind, 56)}<span class="grow"><span class="eyebrow" style="display:block">${fmt(b.journey.date)}</span><span class="title" style="display:block;font-size:17px;margin-top:2px">${esc(b.label)}</span></span><span class="status st-book">Book now</span></a>`).join('')}
     </div></div>` : ''}
+    <div class="section"><a class="card card-link" href="#/passports">${I.passport(36)}<span class="grow"><span class="title" style="display:block">Passports</span><span class="sub" style="display:block">Locked. Only parents can see everyone's.</span></span>${I.chevron()}</a></div>
     <div class="end-space"></div>
   </div>`;
 }
@@ -620,13 +644,10 @@ const TIME_ICON = { bags: () => I.backpack(36), food: () => I.food(), lobby: () 
 
 function morningCard(m, label) {
   const first = S.timesFor(m)[0];
-  const r = S.ready(m.date);
-  const n = NAMES().filter((x) => r[x]).length;
   return `<a class="card card-link morning-card" href="#/morning/${m.date}">${I.clock(40)}
     <span class="grow"><span class="eyebrow" style="display:block">${label} · ${fmt(m.date)}</span>
     <span class="title" style="display:block;margin-top:2px">Morning plan</span>
-    <span class="sub" style="display:block">${esc(S.timesFor(m).filter((t) => t.kind).map((t) => `${t.title.split(' ')[0]} ${t.time}`).slice(0, 3).join(' · ') || first.time)}</span>
-    ${n ? `<span class="sub" style="display:block;font-weight:700;color:var(--green)">${n} of 8 ready</span>` : ''}</span>${I.chevron()}</a>`;
+    <span class="sub" style="display:block">${esc(S.timesFor(m).filter((t) => t.kind).map((t) => `${t.title.split(' ')[0]} ${t.time}`).slice(0, 3).join(' · ') || first.time)}</span></span>${I.chevron()}</a>`;
 }
 
 function morning(date) {
@@ -634,10 +655,6 @@ function morning(date) {
   if (!m) return notFound();
   const isParent = !!S.parent();
   const times = S.timesFor(m);
-  const r = S.ready(date);
-  const names = NAMES();
-  const count = names.filter((n) => r[n]).length;
-  const notReady = names.filter((n) => !r[n]);
   const rows = editing === date
     ? `<form class="stack tight" id="timeform" data-date="${date}">
         ${times.map((t, i) => `<div class="card pad edit-row"><label>Time<input type="time" name="time${i}" value="${to24(t.time)}" required></label><label class="grow">What<input name="title${i}" value="${esc(t.title)}" required></label></div>`).join('')}
@@ -656,14 +673,7 @@ function morning(date) {
     <div class="section stack tight">${rows}</div>
     ${editing === date ? '' : `
     ${isParent ? `<div class="section"><button type="button" class="btn ink" data-act="edit-times">${I.lock(20)} Change the times</button></div>` : ''}
-    <div class="section">
-      <h2 class="section-title" style="font-size:22px;font-weight:900">Packed and ready?</h2>
-      <p class="sub" style="margin:-4px 0 12px">Tap your name when your bag is zipped and you're ready to go.</p>
-      <div class="ready-grid">${names.map((n) => `<button type="button" class="ready-btn" data-ready="${date}|${esc(n)}" aria-pressed="${!!r[n]}"><span class="tick" aria-hidden="true">${r[n] ? '✓' : ''}</span>${esc(n)}</button>`).join('')}</div>
-      <p class="ready-count">${count === names.length ? 'Everyone is ready. Let’s go!' : `${count} of ${names.length} ready`}</p>
-      ${isParent && notReady.length && count ? `<p class="sub" style="text-align:center">Still getting ready: ${esc(notReady.join(', '))}</p>` : ''}
-    </div>
-    <div class="note note-blue">${I.clock(36)}<div><p class="title">${S.changedTimes(date) ? 'Times changed by a parent' : 'Suggested times'}</p><p>Parents can change these with the parent PIN. Ticks and time changes show on everyone's phone.</p></div></div>${syncLine()}`}
+    <div class="note note-blue">${I.clock(36)}<div><p class="title">${S.changedTimes(date) ? 'Times changed by a parent' : 'Suggested times'}</p><p>Parents can change these with the parent PIN. Changes show on everyone's phone.</p></div></div>${syncLine()}`}
     <div class="end-space"></div>
   </div>`;
 }
@@ -683,7 +693,7 @@ function parentScreen() {
   return `<div class="screen">
     ${header('Parent mode', who ? `Unlocked for ${esc(who)} on this phone.` : 'For Steve, Katrina and Kim.', 'var(--ink)')}
     ${who ? `<div class="section stack">
-        <div class="card pad"><p class="title">You can now</p><ul class="bullets" style="margin-top:8px"><li>Change the times on any morning plan</li><li>See who still isn't ready</li></ul></div>
+        <div class="card pad"><p class="title">You can now</p><ul class="bullets" style="margin-top:8px"><li>Change the times on any morning plan</li><li>See everyone's train tickets</li><li>See everyone's passports</li></ul></div>
         <a class="btn" href="#/mornings">Go to morning plans</a>
         <button type="button" class="btn ink" data-act="leave-parent">Leave parent mode</button>
       </div>`
@@ -786,6 +796,7 @@ function chat() {
   }).join('');
   return `<div class="screen chat-screen">
     ${header('Messages', 'The whole family sees these.', 'var(--green)')}
+    ${familyStrip('chat')}
     <div class="chat-list">${rows || '<p class="empty">No messages yet. Say hello!</p>'}</div>
     ${syncLine()}
     <form class="chat-form" id="chatform"><textarea name="text" rows="1" placeholder="Message the family" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
@@ -846,6 +857,7 @@ function shout() {
   }).join('');
   return `<div class="screen">
     ${header('Shout', 'Who paid, and who owes who.', '#FFC93C', true)}
+    ${familyStrip('shout')}
     <div class="section"><a class="btn" href="#/shoutadd" style="margin-top:0">${I.coins(28)} Add who paid</a></div>
     <div class="section stack">${summary || '<p class="empty">Nothing added yet. When someone pays for the group, add it here and the app works out who owes who.</p>'}</div>
     ${rows ? `<div class="section"><p class="section-title">Everything paid</p><div class="stack tight">${rows}</div></div>` : ''}
@@ -883,6 +895,7 @@ function diary() {
   list.forEach((p) => { const d = p.date || iso(new Date(p.at)); let g = days.find((x) => x.d === d); if (!g) days.push(g = { d, items: [] }); g.items.push(p); });
   return `<div class="screen">
     ${header('Photo diary', 'Our best photos, day by day. Everyone sees them.', 'var(--pink)')}
+    ${familyStrip('diary')}
     <div class="section"><label class="btn" style="margin-top:0">${I.camera(28)} Add a photo<input type="file" accept="image/*" data-diary hidden></label></div>
     ${days.map((g) => `<div class="section"><p class="section-title">${fmt(g.d)}</p><div class="diary-grid">${g.items.map((p) => `<figure class="diary-item"><button type="button" class="diary-pic" data-full="${p.id}"><img src="${esc(p.thumb)}" alt="${esc(p.caption || 'Photo')}"></button><figcaption>${p.caption ? `${esc(p.caption)} ` : ''}<span>${esc(p.by)}</span>${p.by === S.me() ? ` <button type="button" class="link-btn" data-undiary="${p.id}">Remove</button>` : ''}</figcaption></figure>`).join('')}</div></div>`).join('') || '<p class="empty">No photos yet. Add the first one!</p>'}
     ${syncLine()}
@@ -940,6 +953,7 @@ function dinner(arg) {
       <h1>${isTonight ? 'Dinner tonight' : 'Dinner'}</h1>
       <p class="lead">Vote for what you feel like and where to go. Everyone sees the votes.</p>
     </header>
+    ${familyStrip('dinner')}
     <div class="night-row">${all.map((d) => `<a href="#/dinner/${d}" class="night${d === date ? ' on' : ''}">${DAYS[parse(d).getDay()]}<b>${dayNum(d)}</b></a>`).join('')}</div>
     ${leader ? `<div class="note note-green"><span class="big-emoji">🏆</span><div><p class="title">${esc(leader.name)} is winning</p><p>${topPlace} vote${topPlace > 1 ? 's' : ''}: ${esc(who('place', leader.id).join(', '))}</p></div></div>` : ''}
     <div class="section"><h2 class="section-title">What do we feel like?</h2>
@@ -984,6 +998,9 @@ function settings() {
       <a class="card card-link" href="#/me">${I.chat(36)}<span class="grow"><span class="title" style="display:block">Who are you?</span><span class="sub" style="display:block">${me ? `Set to ${esc(me)}` : 'Not set yet'}</span></span>${I.chevron()}</a>
       <a class="card card-link" href="#/parent">${I.lock(36)}<span class="grow"><span class="title" style="display:block">Parent mode</span><span class="sub" style="display:block">${S.parent() ? `On (${esc(S.parent())})` : 'Off'}</span></span>${I.chevron()}</a>
     </div></div>
+    <div class="section"><p class="section-title">The classic app</p>
+      <a class="card card-link" href="classic/#/home"><span class="grow"><span class="title" style="display:block">Open the classic app</span><span class="sub" style="display:block">The layout from before 29 Nov, with the old Home screen. Same messages, photos and tickets.</span></span>${I.chevron()}</a>
+    </div>
     ${syncLine()}
     <div class="end-space"></div>
   </div>`;
@@ -1220,14 +1237,10 @@ async function turnOnPush(btn) {
   render();
 }
 
-function familyTiles() {
-  const n = unread();
-  return `<div class="section"><p class="section-title">Family</p><div class="fam-tiles">
-    <a href="#/chat" style="background:#D7F2E6">${I.chat(40)}<span>Messages</span>${n ? `<b class="count-dot">${n}</b>` : ''}</a>
-    <a href="#/shout" style="background:#FFF3C4">${I.coins(40)}<span>Shout</span></a>
-    <a href="#/diary" style="background:#FFD6E4">${I.photoBook(40)}<span>Photo diary</span></a>
-    <a href="#/dinner" style="background:#FFE0DB"><span class="big-emoji" style="font-size:34px">🍜</span><span>Dinner vote</span></a>
-  </div></div>${pushOn() ? '' : remindCard()}`;
+// Under the Messages tab: the other things the family shares, one tap away.
+function familyStrip(on) {
+  const items = [['chat', 'Chat', I.chat(26), '#D7F2E6'], ['days', 'Day plans', I.tripMap(26), '#D6F1F8'], ['shout', 'Shout', I.coins(26), '#FFF3C4'], ['diary', 'Photos', I.photoBook(26), '#FFD6E4'], ['dinner', 'Dinner', '<span class="big-emoji" style="font-size:22px">🍜</span>', '#FFE0DB']];
+  return `<nav class="fam-strip" aria-label="Family">${items.map(([id, label, ic, bg]) => `<a href="#/${id}" style="background:${bg}"${id === on ? ' aria-current="page"' : ''}>${ic}<span>${label}</span></a>`).join('')}</nav>`;
 }
 
 /* ---------- lock screen ---------- */
@@ -1259,14 +1272,15 @@ function lockScreen(error) {
 
 /* ---------- router ---------- */
 const TABS = [
-  { id: 'home', label: 'Home', icon: I.tab.home, match: ['home', 'hotels', 'hotel', 'places', 'phrases', 'weather', 'mornings', 'morning', 'parent', 'shout', 'shoutadd', 'diary', 'me', 'dinner', 'settings', 'apps', 'passports', 'next', 'money'] },
-  { id: 'trip', label: 'Trip', icon: I.tab.trip, match: ['trip', 'journey', 'map', 'days', 'bags', 'bagday', 'send'] },
-  { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat'] },
+  { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money'] },
+  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
+  { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
-  journey: ['#/trip', 'Trip'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], map: ['#/days', 'Days'], days: ['#/home', 'Home']
+  journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'],
+  map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
@@ -1280,8 +1294,8 @@ function render() {
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
-  const [backTo, backLabel] = BACK[name] || ['#/home', 'Home'];
-  const fab = name === 'home' ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
+  const [backTo, backLabel] = BACK[name] || ['#/home', 'Today'];
+  const fab = name === 'home' || name === 'days' || name === 'chat' || name === 'tickets' ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
   app.innerHTML = fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
@@ -1295,7 +1309,7 @@ function render() {
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-ready],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan]');
+  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan]');
   if (!t) return;
   const act = t.dataset.act;
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
@@ -1330,7 +1344,6 @@ app.addEventListener('click', async (e) => {
     if (big && shown) shown.src = big;
     return;
   }
-  if (t.dataset.ready) { const [d, n] = t.dataset.ready.split('|'); S.toggleReady(d, n); render(); return; }
   if (act === 'edit-times') { editing = location.hash.split('/')[2]; render(); return; }
   if (act === 'cancel-edit') { editing = null; render(); return; }
   if (act === 'reset-times') { S.resetTimes(editing); editing = null; render(); return; }

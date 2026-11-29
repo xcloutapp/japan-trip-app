@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202611290410';
+const VERSION = '202611290435';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -82,7 +82,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('japan-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('japan-') && !k.startsWith('japan-classic-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -108,6 +108,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const url = new URL(req.url);
+  // The classic app in /classic/ looks after itself.
+  if (url.pathname.includes('/classic/')) return;
   // Trip details and the page itself: try the internet first so changes arrive, else use the saved copy.
   if (req.mode === 'navigate' || url.pathname.endsWith('/data/trip.enc.json')) {
     e.respondWith(

@@ -96,7 +96,7 @@ export function daysScreen(ctx, arg) {
   const closeUps = (worlds.length ? worlds : ['jp']).map((w) => `<div class="dmap close" data-close="${w}"><p class="dmap-label">${closeTitle[w]}</p></div>`).join('');
 
   return `<div class="screen days-screen">
-    ${header('Day by day', 'Tap a day to see where we are', 'var(--teal)')}
+    ${header('Days', 'Tap a day to see where we are and what is on', 'var(--teal)')}
     <div class="day-tiles" role="list">${tiles}</div>
     <div class="section" style="padding-top:4px">
       <p class="eyebrow">Day ${n} of ${all.length} · ${esc(fmt(date))}</p>
@@ -115,6 +115,12 @@ export function daysScreen(ctx, arg) {
       ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
     </div></div>
     ${plansBlock(ctx, date)}
+    <div class="section"><p class="section-title">The whole trip</p><div class="fam-tiles">
+      <a href="#/trip" style="background:var(--blue);color:#FFFFFF">${I.bulletTrain(40)}<span>Getting around</span></a>
+      <a href="#/hotels" style="background:#FFD6E4">${I.hotel(36)}<span>Hotels</span></a>
+      <a href="#/places" style="background:#D6F1F8">${I.tripMap(36)}<span>Places</span></a>
+      <a href="#/bags" style="background:#FFE8D1">${I.suitcase(30)}${I.backpack(26)}<span>Our bags</span></a>
+    </div></div>
     <p class="small-print">Map outlines: Global Map Japan (GSI) and Natural Earth.</p>
     <div class="end-space"></div>
   </div>`;

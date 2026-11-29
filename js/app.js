@@ -5,6 +5,7 @@ import * as S from './shared.js';
 import * as Wx from './weather.js';
 import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
+import { daysScreen, wireDays } from './days.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -122,7 +123,7 @@ function home() {
     ${todayBlock}
     <div class="tiles">
       <a class="big-tile" href="#/trip" style="background:var(--blue);color:#FFFFFF">${I.bulletTrain(64)}<span>Getting around</span></a>
-      <a class="big-tile" href="#/map" style="background:var(--teal);color:#FFFFFF">${I.tripMap(52)}<span>Trip map</span></a>
+      <a class="big-tile" href="#/days" style="background:var(--teal);color:#FFFFFF">${I.tripMap(52)}<span>Day by day</span></a>
       <a class="big-tile" href="#/hotels" style="background:#FFD6E4">${I.hotel(44)}<span>Hotels</span></a>
       <a class="big-tile" href="#/tickets" style="background:#FFE58A">${I.ticket(44)}<span>Tickets</span></a>
       <a class="wide-tile" href="#/places"><img src="${placeImg}" alt=""><span>Places and big days</span></a>
@@ -216,7 +217,7 @@ function trip() {
   const todo = T.journeys.filter((j) => status(j) === 'book').length;
   return `<div class="screen">
     ${header('Getting around', `${T.journeys.length} journeys · ${todo} still to book`, 'var(--blue)')}
-    <div class="section" style="padding-bottom:0"><a class="card card-link money-link" href="#/map"><span class="money-icon" style="background:#0E7FA0">🗾</span><span class="grow"><span class="title" style="display:block">See the trip on a map</span><span class="sub" style="display:block">Hotels and routes, day by day</span></span>${I.chevron()}</a>${bagsLink('Where the suitcases are each day, and sending them ahead')}</div>
+    <div class="section" style="padding-bottom:0"><a class="card card-link money-link" href="#/days"><span class="money-icon" style="background:#0E7FA0">🗾</span><span class="grow"><span class="title" style="display:block">Day by day, with maps</span><span class="sub" style="display:block">Where we are each day, and our plans</span></span>${I.chevron()}</a>${bagsLink('Where the suitcases are each day, and sending them ahead')}</div>
     <div class="day-tools"><button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
     <div class="section stack" style="padding-top:6px">${groups || '<p class="empty">Nothing here.</p>'}</div>
     <div class="end-space"></div>
@@ -1259,21 +1260,22 @@ function lockScreen(error) {
 /* ---------- router ---------- */
 const TABS = [
   { id: 'home', label: 'Home', icon: I.tab.home, match: ['home', 'hotels', 'hotel', 'places', 'phrases', 'weather', 'mornings', 'morning', 'parent', 'chat', 'shout', 'shoutadd', 'diary', 'me', 'dinner', 'settings', 'apps', 'passports', 'next', 'money'] },
-  { id: 'trip', label: 'Trip', icon: I.tab.trip, match: ['trip', 'journey', 'map'] },
+  { id: 'trip', label: 'Trip', icon: I.tab.trip, match: ['trip', 'journey', 'map', 'days'] },
   { id: 'bags', label: 'Bags', icon: I.tab.bags, match: ['bags', 'bagday', 'send'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
-  journey: ['#/trip', 'Trip'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], map: ['#/trip', 'Trip']
+  journey: ['#/trip', 'Trip'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], map: ['#/days', 'Days'], days: ['#/home', 'Home']
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
+const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today });
 
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
-    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()),
+    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg),
     journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
   const view = (screens[name] || notFound)();
@@ -1287,15 +1289,21 @@ function render() {
   if (name === 'passports') loadPassports();
   if (name === 'money') wireMoney(app);
   if (name === 'map') wireMap(app, mapCtx());
+  if (name === 'days') wireDays(app, daysCtx());
   if (name === 'chat') requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
 }
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-ready],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit]');
+  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-ready],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan]');
   if (!t) return;
   const act = t.dataset.act;
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
+  if (t.dataset.planin) { S.togglePlanIn(t.dataset.planin); render(); return; }
+  if (t.dataset.unplan) {
+    if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to remove'; return; }
+    S.removePlan(t.dataset.unplan); render(); return;
+  }
   if (t.dataset.app) { const [a, n] = t.dataset.app.split('|'); S.toggleApp(a, n); render(); return; }
   if (t.dataset.ppEdit) { ppState.editing = t.dataset.ppEdit; render(); window.scrollTo(0, 0); return; }
   if (act === 'pp-cancel') { ppState.editing = null; render(); return; }
@@ -1366,6 +1374,12 @@ app.addEventListener('submit', async (e) => {
     if (vaultKey) ppState.people[who] = data;
     ppState.savedNames = [...new Set([...(ppState.savedNames || []), who])];
     ppState.editing = null;
+    render();
+  } else if (f.id === 'planform') {
+    const fd = new FormData(f);
+    const what = String(fd.get('what') || '').trim();
+    if (!what) return;
+    S.addPlan({ date: f.dataset.date, what, time: String(fd.get('time') || '').trim(), note: String(fd.get('note') || '').trim() });
     render();
   } else if (f.id === 'chatform') {
     const text = f.text.value.trim();

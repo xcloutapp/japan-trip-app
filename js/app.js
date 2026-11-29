@@ -555,6 +555,7 @@ function ticketPage(id) {
   return `<div class="screen">
     ${header(esc(k.title), `${fmt(k.date)} · ${esc(k.detail)}`, '#FFC93C', true)}
     ${k.print ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">Print these before we go</p><p>The gates only take paper tickets.</p></div></div>` : ''}
+    ${k.collect ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">${esc(k.collect.title)}</p><p>${esc(k.collect.text)}</p></div></div>` : ''}
     ${qrs.length ? `<div class="section"><p class="section-title">Scan at the gate</p><div class="stack">${qrs.map((f) => `<figure class="card qr-card"><img data-file="${f.src}" data-zoom data-qr alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap the code to show it full screen. Turn your screen brightness up.</figcaption></figure>`).join('')}</div></div>` : ''}
     ${k.seats ? seatTickets(k) : ''}
     ${(k.refs || []).length ? `<div class="section"><div class="stack tight">${k.refs.map((r) => `<button type="button" class="card ref-card" data-copy="${esc(r.value)}"><span class="eyebrow">${esc(r.label)}</span><span class="ref-big">${esc(r.value)}</span><span class="copy-hint">Tap to copy</span></button>`).join('')}</div></div>` : ''}
@@ -579,7 +580,7 @@ function seatTickets(k) {
   const who = S.me();
   const mine = k.seats.find((x) => x.name === who);
   const label = (x) => `${x.name}: Car ${x.car}, seat ${x.seat}`;
-  const card = (x, big) => `<figure class="card qr-card${big ? '' : ' small'}"><img data-file="${x.file}" data-zoom data-qr data-caption="${esc(label(x))}" alt="QR ticket for ${esc(x.name)}"><figcaption><b>${esc(big ? `Car ${x.car}, seat ${x.seat}` : x.name)}</b>${big ? '<br>Tap the code to show it full screen at the ticket gate.' : `<br>Car ${x.car}, seat ${esc(x.seat)}`}</figcaption></figure>`;
+  const card = (x, big) => `<figure class="card qr-card${big ? '' : ' small'}"><img data-file="${x.file}" data-zoom data-qr data-caption="${esc(label(x))}" alt="QR ticket for ${esc(x.name)}"><figcaption><b>${esc(big ? `Car ${x.car}, seat ${x.seat}` : x.name)}</b>${big ? `<br>${esc(k.seatHint || 'Tap the code to show it full screen at the ticket gate.')}` : `<br>Car ${x.car}, seat ${esc(x.seat)}`}</figcaption></figure>`;
   const own = mine
     ? `<div class="section"><p class="section-title">Your ticket, ${esc(who)}</p>${card(mine, true)}</div>`
     : `<div class="section"><a class="card card-link pad" href="#/me"><span class="grow"><span class="title" style="display:block">Who are you?</span><span class="sub" style="display:block">Pick your name to see your own ticket.</span></span>${I.chevron()}</a></div>`;

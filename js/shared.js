@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, messages: {}, shouts: {}, photos: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, messages: {}, shouts: {}, photos: {}, plans: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -141,6 +141,19 @@ export const shouts = () => live('shouts');
 export const addShout = (s) => addTo('shouts', s);
 export const removeShout = (id) => hide('shouts', id);
 
+/* ---------- plans the family adds to a day ---------- */
+export const plans = (date) => live('plans').filter((p) => p.date === date);
+export const addPlan = (p) => addTo('plans', { ...p, by: me() || 'Someone', in: { [me() || 'Someone']: true } });
+export const removePlan = (id) => hide('plans', id);
+export function togglePlanIn(id) {
+  const p = st.plans[id];
+  const who = me();
+  if (!p || !who) return;
+  const v = !((p.in || {})[who]);
+  p.in = { ...(p.in || {}), [who]: v };
+  send(C.setFields(`plans/${id}`, { [`in.${who}`]: v }, true));
+}
+
 export const photos = () => live('photos');
 export async function addDiaryPhoto({ thumb, full, caption, date }) {
   const id = C.newId();
@@ -210,7 +223,7 @@ async function pull() {
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));
   st.votes = v || {};
   // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos'];
+  const colls = ['messages', 'shouts', 'photos', 'plans'];
   const got = await Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))));
   colls.forEach((coll, i) => got[i].forEach((x) => { st[coll][x.id] = x; st.since[coll] = Math.max(st.since[coll] || 0, x.ts || 0); }));
   st.rev = rev;

@@ -35,6 +35,7 @@ function status(j) {
   if (b.some((x) => x.status !== 'booked')) return 'book';
   if (j.booked || b.length) return 'booked';
   if (j.tapOn) return 'tap';
+  if (j.steps.some((x) => x.taxi)) return 'hotel';
   return '';
 }
 const hotelFor = (date) => T.hotels.find((h) => h.checkIn <= date && date < h.checkOut);
@@ -50,6 +51,7 @@ function statusBadge(j) {
   if (s === 'book') return '<span class="status st-book">Book now</span>';
   if (s === 'booked') return '<span class="status st-booked">Booked</span>';
   if (s === 'tap') return '<span class="status st-tap">Tap on with Suica</span>';
+  if (s === 'hotel') return '<span class="status st-tap">Hotel books the taxi</span>';
   return '';
 }
 function journeyCard(j) {
@@ -241,6 +243,7 @@ function trip() {
   return `<div class="screen">
     ${header('Getting around', `${T.journeys.length} journeys · ${todo} still to book`, 'var(--blue)')}
     <div class="section" style="padding-bottom:0"><a class="card card-link money-link" href="#/days"><span class="money-icon" style="background:#0E7FA0">🗾</span><span class="grow"><span class="title" style="display:block">Day by day, with maps</span><span class="sub" style="display:block">Where we are each day, and our plans</span></span>${I.chevron()}</a>${bagsLink('Where the suitcases are each day, and sending them ahead')}</div>
+    ${T.transportNote ? `<div class="section" style="padding-bottom:0"><a class="note note-green card-link" href="#/taxis"><span style="flex-shrink:0">${I.kindTile('van', 44)}</span><div class="grow"><p class="title">${esc(T.transportNote.title)}</p><p>${esc(T.transportNote.text)}</p></div><span class="note-go">${I.chevron(18)}</span></a></div>` : ''}
     <div class="day-tools"><button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
     <div class="section stack" style="padding-top:6px">${groups || '<p class="empty">Nothing here.</p>'}</div>
     <div class="end-space"></div>
@@ -286,6 +289,7 @@ function journey(id) {
         <p class="time">${esc(s.time)}</p>
         <p class="title" style="margin-top:2px">${esc(s.title)}</p>
         <p class="detail">${esc(s.detail)}</p>
+        ${s.taxi ? taxiSlot(s.taxi) : ''}
         ${b ? (b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : `<div class="ticket-slot">${I.qr(40)}<p>Not booked yet. The booking number and QR code will show here once it is.</p></div>`) : ''}
       </div>
     </div>`;
@@ -470,6 +474,7 @@ function hotelPage(id) {
       ${T.bags.sends.filter((x) => x.from === h.id || x.to === h.id).map((x) => `<div style="margin-top:10px">${sendCard(x)}</div>`).join('')}
       ${bagsLink('Every day, and sending suitcases ahead')}
     </div>
+    ${taxisFor(h.id).length ? `<div class="section"><p class="section-title">Taxis to ask this hotel for</p><div class="stack tight">${taxisFor(h.id).map(taxiCard).join('')}</div></div>` : ''}
     <div class="section"><div class="card pad">
       <p class="eyebrow">Address</p><p class="title" style="margin-top:4px;font-size:17px">${esc(h.address)}</p>
       <a class="btn" href="https://maps.apple.com/?q=${q}" target="_blank" rel="noopener">Open in Maps ${I.external()}</a>
@@ -480,6 +485,70 @@ function hotelPage(id) {
         <a href="https://www.google.com/search?q=${encodeURIComponent(h.name + ' official website')}" target="_blank" rel="noopener">Hotel website ${I.external(14)}</a>
       </div>
     </div></div>
+    <div class="end-space"></div>
+  </div>`;
+}
+
+/* ---------- taxis the hotel books for us ---------- */
+const WD_JA = ['日', '月', '火', '水', '木', '金', '土'];
+const taxisFor = (hotelId) => (T.taxis || []).filter((x) => x.hotel === hotelId);
+const time12 = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
+const timeJa = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h < 12 ? '午前' : '午後'}${h % 12 || 12}時${m ? `${String(m).padStart(2, '0')}分` : ''}`; };
+const dateJa = (iso) => { const d = parse(iso); return `${d.getMonth() + 1}月${d.getDate()}日（${WD_JA[d.getDay()]}）`; };
+const taxiTitle = (x) => x.title || `Taxi to ${x.to.en.replace(/ \(.*\)$/, '')}`;
+// The request, line by line, in Japanese with English underneath.
+function taxiLines(x) {
+  const h = T.hotels.find((y) => y.id === x.hotel);
+  const lines = [
+    ['日時', `${dateJa(x.date)} ${timeJa(x.time)}`, 'When', `${fmt(x.date)}, ${time12(x.time)}`],
+    ['出発', `このホテル（${h ? h.name : ''}）`, 'From', `This hotel${h ? ` (${h.name})` : ''}`],
+    ['行き先', x.to.ja, 'To', x.to.en],
+    ['人数', '8名', 'People', '8'],
+    ['荷物', x.bags === 'big' ? '大きいスーツケース8個とリュック8個' : 'リュックのみ（8個）', 'Bags', x.bags === 'big' ? '8 big suitcases and 8 backpacks' : 'Backpacks only (8)'],
+    ['車', x.cars.ja, 'Cars', x.cars.en],
+    ['予約名', 'クラウト（Clout）', 'Name', 'Clout']
+  ];
+  if (x.why) lines.push(['メモ', x.why.ja, 'Note', x.why.en]);
+  return lines;
+}
+function taxiCard(x) {
+  return `<div class="card pad stack tight">
+    <p class="eyebrow">${esc(fmt(x.date))} · ${esc(time12(x.time))}${x.optional ? ' · only if we want it' : ''}</p>
+    <p class="title">${esc(taxiTitle(x))}</p>
+    <p class="sub" style="margin:0">${esc(x.cars.en)}. ${x.bags === 'big' ? 'All 8 suitcases.' : 'Backpacks only.'}</p>
+    <p class="sub" style="margin:0"><b>Ask the front desk:</b> ${esc(x.ask)}.</p>
+    <button type="button" class="btn ink" data-big="taxi:${x.id}">Show the front desk</button>
+  </div>`;
+}
+function taxiSlot(id) {
+  const x = (T.taxis || []).find((y) => y.id === id);
+  if (!x) return '';
+  return `<button type="button" class="ticket-slot taxi-slot" data-big="taxi:${x.id}">${I.hotel(36)}<p><b>The hotel books this.</b> ${esc(x.ask)}. Tap to show the front desk our request in Japanese.</p></button>`;
+}
+function showTaxi(id) {
+  const x = (T.taxis || []).find((y) => y.id === id);
+  if (!x) return;
+  const el = document.createElement('div');
+  el.className = 'big-show big-taxi';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Please book a taxi for us');
+  el.innerHTML = `<p class="big-jp" lang="ja">タクシーの予約をお願いします</p>
+    <p class="big-en">Please book a taxi for us</p>
+    <dl class="taxi-dl">${taxiLines(x).map(([kj, vj, ke, ve]) => `<dt lang="ja">${esc(kj)}<small>${esc(ke)}</small></dt><dd><span lang="ja">${esc(vj)}</span><small>${esc(ve)}</small></dd>`).join('')}</dl>
+    <p class="big-en" lang="ja">よろしくお願いします。<br><small>Thank you very much.</small></p>
+    <div class="big-actions"><button type="button" data-act="close">Close</button></div>`;
+  el.addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.act === 'close') el.remove(); });
+  document.body.appendChild(el);
+}
+function taxisScreen() {
+  const list = [...(T.taxis || [])].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  return `<div class="screen">
+    ${header('Taxis in Japan', 'Everything we could book ahead is booked. The hotel front desk books these for us.', 'var(--orange)')}
+    <div class="section"><div class="note note-green"><div><p class="title">How it works</p><p>When we check in, show the front desk the request (tap "Show the front desk"). It is in Japanese, with the time, where we are going, 8 people and our bags. Pay the driver in cash or by card at the end.</p></div></div></div>
+    <div class="section stack">${list.map((x) => {
+      const h = T.hotels.find((y) => y.id === x.hotel);
+      return `<div><p class="section-title" style="margin-bottom:6px">${esc(h ? h.short : '')}</p>${taxiCard(x)}</div>`;
+    }).join('')}</div>
     <div class="end-space"></div>
   </div>`;
 }
@@ -532,6 +601,9 @@ function showBig(key) {
     const h = T.hotels.find((x) => x.id === a);
     jp = 'このホテルまでお願いします'; en = 'Please take me to this hotel';
     extra = `<b>${esc(h.name)}</b><br>${esc(h.address)}`;
+  } else if (type === 'taxi') {
+    showTaxi(a);
+    return;
   } else if (type === 'send') {
     const s = T.bags.sends.find((x) => x.id === a);
     const to = T.hotels.find((x) => x.id === s.to);
@@ -1276,14 +1348,14 @@ function lockScreen(error) {
 /* ---------- router ---------- */
 const TABS = [
   { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money', 'budget'] },
-  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
+  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
   { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
   journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'], budget: ['#/parent', 'Parent mode'],
-  map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
+  taxis: ['#/trip', 'Getting around'], map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
@@ -1294,7 +1366,7 @@ function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
-    journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
+    taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));

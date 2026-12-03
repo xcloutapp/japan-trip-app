@@ -126,7 +126,7 @@ function costRow(ctx, T, it) {
   return `<div class="card m-row">${pic(ctx, it.kind)}
     <div class="grow" style="min-width:0"><p class="m-t">${esc(it.title)}</p>
       <p class="sub">${[who, part, it.note ? esc(it.note) : ''].filter(Boolean).join(' · ')}</p>
-      <div class="m-pills">${statusPill(it)}${forPill(it)}${estPill(it)}</div></div>
+      <div class="m-pills">${statusPill(it)}${forPill(it)}${estPill(it)}${it.receipts && it.receipts.length ? `<a class="m-pill m-rc" href="#/budget/rc-${esc(it.id)}">Receipt${it.receipts.length > 1 ? 's' : ''}</a>` : ''}</div></div>
     <div class="m-amt"><b>${audS(T, it.yen)}</b><small>${yenS(it.yen)}</small></div></div>`;
 }
 
@@ -146,11 +146,13 @@ export function budgetScreen(ctx, arg) {
   if (arg === 'due') return dueScreen(ctx);
   if (arg === 'owes') return owesScreen(ctx);
   if (arg === 'add') return addScreen(ctx);
+  if (arg === 'receipts') return receiptsScreen(ctx);
+  if (arg && arg.startsWith('rc-')) return receiptScreen(ctx, arg.slice(3));
   return homeScreen(ctx);
 }
 
 function homeScreen(ctx) {
-  const { T, header, esc, fmt } = ctx;
+  const { T, header, esc, fmt, I } = ctx;
   const n = numbers(T);
   const est = n.list.some((x) => x.est);
   const now = settle(n, n.nowBal);
@@ -181,8 +183,34 @@ function homeScreen(ctx) {
     <div class="section"><p class="section-title">Where the money goes</p><div class="m-grid">
       ${Object.entries(groups).map(([g, v]) => `<a class="card m-tile" href="#/budget/all">${pic(ctx, v.kind, 40)}<span class="m-t">${CAT[g] || g}</span><b>${audS(T, v.yen)} ${v.est ? '<span class="m-est-t">est.</span>' : ''}</b><small>${yenS(v.yen)}</small></a>`).join('')}
     </div></div>
+    <div class="section"><a class="card card-link" href="#/budget/receipts">${I.ticket(36)}<span class="grow"><span class="title" style="display:block">Receipts</span><span class="sub" style="display:block">${n.list.filter((x) => x.receipts && x.receipts.length).length} of ${n.list.filter((x) => x.paidAmt > 0).length} paid costs have a receipt. Show them if there is a problem.</span></span>${I.chevron()}</a></div>
     <div class="section"><a class="btn" style="background:#15805A" href="#/budget/add">+ Add a cost</a></div>
     <p class="small-print">Purple "est." means a guess until we have the receipt. ¥${B(T).rate.toFixed(1)} = A$1 (${esc(B(T).rateNote || 'fixed rate')}).</p>
+    <div class="end-space"></div>
+  </div>`;
+}
+
+/* ---------- receipts ---------- */
+function receiptsScreen(ctx) {
+  const { T, header, esc } = ctx;
+  const n = numbers(T);
+  const have = n.list.filter((x) => x.receipts && x.receipts.length);
+  const missing = n.list.filter((x) => x.paidAmt > 0 && !(x.receipts && x.receipts.length));
+  const row = (x, link) => `<${link ? `a href="#/budget/rc-${esc(x.id)}"` : 'div'} class="card m-row">${pic(ctx, x.kind, 42)}<div class="grow"><p class="m-t">${esc(x.title)}</p><p class="sub">${link ? `${x.receipts.length} receipt${x.receipts.length > 1 ? 's' : ''} · tap to show` : 'No receipt in the app yet'}</p></div><div class="m-amt"><b>${audS(T, x.yen)}</b><small>${yenS(x.yen)}</small></div></${link ? 'a' : 'div'}>`;
+  return `<div class="screen">
+    ${header('Receipts', 'Proof of what we paid, to show if there is ever a problem. They work with no internet.', '#15805A')}
+    ${have.length ? `<div class="section"><p class="section-title">Receipts we have</p><div class="stack tight">${have.map((x) => row(x, true)).join('')}</div></div>` : ''}
+    ${missing.length ? `<div class="section"><p class="section-title">Paid, but no receipt here yet</p><div class="stack tight">${missing.map((x) => row(x, false)).join('')}</div><p class="small-print">Send Claude the receipt (email or download) and it gets added here.</p></div>` : ''}
+    <div class="end-space"></div>
+  </div>`;
+}
+function receiptScreen(ctx, id) {
+  const { T, header, esc } = ctx;
+  const x = numbers(T).list.find((y) => y.id === id);
+  if (!x || !x.receipts) return `<div class="screen">${header('Receipt', '', '#15805A')}<p class="empty">No receipt for this one yet.</p></div>`;
+  return `<div class="screen">
+    ${header(esc(x.title), `${yenS(x.yen)} · ${audS(T, x.yen)}${x.note ? ` · ${esc(x.note)}` : ''}`, '#15805A')}
+    <div class="section stack">${x.receipts.map((r) => `<figure class="card ticket-pic"><img data-file="${esc(r.src)}" data-zoom alt="${esc(r.label)}"><figcaption>${esc(r.label)}<br><small>Tap to make it bigger.</small></figcaption></figure>`).join('')}</div>
     <div class="end-space"></div>
   </div>`;
 }

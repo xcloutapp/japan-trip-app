@@ -617,3 +617,14 @@ a.ticket-slot { color: var(--ink); }
 .m-split span + span { color: var(--ink); }
 .m-radios, .m-cur { display: flex; flex-wrap: wrap; gap: 8px; }
 .m-remove { align-self: flex-end; margin-top: -4px; }
+
+/* taxi request for the hotel front desk */
+.big-show.big-taxi { justify-content: flex-start; overflow-y: auto; gap: 12px; }
+.big-taxi .big-jp { font-size: clamp(28px, 8vw, 44px); }
+.taxi-dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; text-align: left; margin: 6px 0 0; }
+.taxi-dl dt { font-weight: 800; font-size: 18px; color: var(--ink); }
+.taxi-dl dd { margin: 0; font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.taxi-dl small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+button.taxi-slot { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.m-rc { background: #15805A; color: #FFFFFF; text-decoration: none; }
+.taxi-slot svg { width: 40px; height: 40px; flex-shrink: 0; }

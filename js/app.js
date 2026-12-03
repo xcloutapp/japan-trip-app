@@ -179,7 +179,7 @@ function latestMessage() {
   const m = list[list.length - 1];
   const n = unread();
   if (!m) return '';
-  return `<div class="section"><a class="card card-link" href="#/chat">${I.chat(36)}<span class="grow"><span class="eyebrow" style="display:block">${n ? `${n} new message${n > 1 ? 's' : ''}` : 'Latest message'}</span><span class="sub" style="display:block;color:var(--ink)"><b>${esc(m.from)}:</b> ${esc(m.text.length > 90 ? `${m.text.slice(0, 88)}…` : m.text)}</span></span>${I.chevron()}</a></div>`;
+  return `<div class="section"><a class="card card-link" href="#/chat">${I.chat(36)}<span class="grow"><span class="eyebrow" style="display:block">${n ? `${n} new message${n > 1 ? 's' : ''}` : 'Latest message'}</span><span class="sub" style="display:block;color:var(--ink)"><b style="color:${nameColour(m.from)}">${esc(m.from)}:</b> ${esc(m.text.length > 90 ? `${m.text.slice(0, 88)}…` : m.text)}</span></span>${I.chevron()}</a></div>`;
 }
 
 function homeMornings(t) {
@@ -752,6 +752,9 @@ function notFound() {
 const timeStr = (ms) => { const d = new Date(ms); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${d.getHours() < 12 ? 'am' : 'pm'}`; };
 const dayStr = (ms) => fmt(iso(new Date(ms)));
 const familyOf = (n) => (T.travellers.find((p) => p.name === n) || {}).family;
+// Each traveller gets their own name colour in Messages (by their place in the traveller list).
+const NAME_COLOURS = ['#1E6FD9', '#D6336C', '#7B4FD6', '#157A52', '#C25700', '#C0392B', '#0E7F9E', '#8A6D00'];
+const nameColour = (n) => { const i = T.travellers.findIndex((p) => p.name === n); return i < 0 ? 'var(--green)' : NAME_COLOURS[i % NAME_COLOURS.length]; };
 const FAMILIES = () => [...new Set(T.travellers.map((p) => p.family))];
 const plural = (f) => `${f}s`;
 
@@ -792,7 +795,7 @@ function chat() {
     const sep = d !== lastDay ? `<p class="chat-day">${d}</p>` : '';
     lastDay = d;
     const mine = m.from === me;
-    return `${sep}<div class="bubble${mine ? ' mine' : ''}">${mine ? '' : `<b>${esc(m.from)}</b>`}<p>${esc(m.text)}</p><time>${timeStr(m.at)}</time></div>`;
+    return `${sep}<div class="bubble${mine ? ' mine' : ''}" style="--who:${nameColour(m.from)}">${mine ? '' : `<b>${esc(m.from)}</b>`}<p>${esc(m.text)}</p><time>${timeStr(m.at)}</time></div>`;
   }).join('');
   return `<div class="screen chat-screen">
     ${header('Messages', 'The whole family sees these.', 'var(--green)')}

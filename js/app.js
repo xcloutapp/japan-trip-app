@@ -786,22 +786,36 @@ const meScreen = () => whoGate('Who are you?', 'var(--ink)');
 /* messages */
 const seen = () => { try { return Number(localStorage.getItem('seen')) || 0; } catch { return 0; } };
 const unread = () => { const me = S.me(); const s = seen(); return S.messages().filter((m) => m.from !== me && m.at > s).length; };
+let pickedMsg = null; // the message tapped to show delete and who has seen it
+const seenBy = (m) => { const at = S.seenAt(); return NAMES().filter((n) => n !== m.from && (at[n] || 0) >= m.at); };
+function seenLine(m) {
+  const who = seenBy(m);
+  const others = NAMES().filter((n) => n !== m.from).length;
+  const txt = !who.length ? 'Not seen yet' : who.length >= others ? 'Seen by everyone' : `Seen by ${who.join(', ')}`;
+  return `<span class="seen">${who.length ? '✓✓ ' : '✓ '}${esc(txt)}</span>`;
+}
 function chat() {
   const me = S.me();
   if (!me) return whoGate('Messages', 'var(--green)');
   const list = S.messages().slice(-200);
-  if (list.length) { try { localStorage.setItem('seen', String(Math.max(seen(), list[list.length - 1].at))); } catch { /* ignore */ } }
+  if (list.length) { try { localStorage.setItem('seen', String(Math.max(seen(), list[list.length - 1].at))); } catch { /* ignore */ } S.markSeen(me, list[list.length - 1].at); }
+  const lastMine = [...list].reverse().find((m) => m.from === me);
+  const canDelete = (m) => m.from === me || !!S.parent();
   let lastDay = '';
   const rows = list.map((m) => {
     const d = dayStr(m.at);
     const sep = d !== lastDay ? `<p class="chat-day">${d}</p>` : '';
     lastDay = d;
     const mine = m.from === me;
-    return `${sep}<div class="bubble${mine ? ' mine' : ''}" style="--who:${nameColour(m.from)}">${mine ? '' : `<b>${esc(m.from)}</b>`}<p>${esc(m.text)}</p><time>${timeStr(m.at)}</time></div>`;
+    const picked = pickedMsg === m.id;
+    const showSeen = mine && (picked || m === lastMine);
+    const tools = picked && canDelete(m) ? `<div class="bubble-tools${mine ? ' mine' : ''}"><button type="button" class="chip" data-unmsg="${esc(m.id)}">🗑 Delete</button></div>` : '';
+    return `${sep}<div class="bubble${mine ? ' mine' : ''}${picked ? ' picked' : ''}" style="--who:${nameColour(m.from)}" data-msg="${esc(m.id)}">${mine ? '' : `<b>${esc(m.from)}</b>`}<p>${esc(m.text)}</p><time>${showSeen ? seenLine(m) : ''}${timeStr(m.at)}</time></div>${tools}`;
   }).join('');
   return `<div class="screen chat-screen">
     ${header('Messages', 'The whole family sees these.', 'var(--green)')}
     ${familyStrip('chat')}
+    ${list.length ? '<p class="chat-tip">Tap a message to delete it or see who has seen it.</p>' : ''}
     <div class="chat-list">${rows || '<p class="empty">No messages yet. Say hello!</p>'}</div>
     ${syncLine()}
     <form class="chat-form" id="chatform"><textarea name="text" rows="1" placeholder="Message the family" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
@@ -1317,11 +1331,16 @@ function render() {
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan]');
+  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg]');
   if (!t) return;
   const act = t.dataset.act;
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
   if (t.dataset.planin) { S.togglePlanIn(t.dataset.planin); render(); return; }
+  if (t.dataset.unmsg) {
+    if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to delete'; return; }
+    S.removeMessage(t.dataset.unmsg); pickedMsg = null; render(); return;
+  }
+  if (t.dataset.msg) { pickedMsg = pickedMsg === t.dataset.msg ? null : t.dataset.msg; render(); return; }
   if (t.dataset.unplan) {
     if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to remove'; return; }
     S.removePlan(t.dataset.unplan); render(); return;

@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -136,6 +136,14 @@ function hide(coll, id) {
 
 export const messages = () => live('messages');
 export const sendMessage = (text) => addTo('messages', { from: me() || 'Someone', text });
+export const removeMessage = (id) => hide('messages', id);
+// When each person last looked at Messages, so the sender can see who has seen a message.
+export const seenAt = () => st.seen || {};
+export function markSeen(name, at) {
+  if (!name || !at || (seenAt()[name] || 0) >= at) return;
+  st.seen = { ...seenAt(), [name]: at };
+  send(C.setFields('state/seen', { [name]: at }));
+}
 
 export const shouts = () => live('shouts');
 export const addShout = (s) => addTo('shouts', s);
@@ -222,7 +230,9 @@ async function pull() {
   const meta = await C.getDoc('state/meta');
   const rev = meta ? meta.rev : 0;
   if (rev === st.rev) return false;
-  const [r, t, v, a] = await Promise.all(['ready', 'times', 'votes', 'apps'].map((d) => C.getDoc(`state/${d}`)));
+  const [r, t, v, a, sn] = await Promise.all(['ready', 'times', 'votes', 'apps', 'seen'].map((d) => C.getDoc(`state/${d}`)));
+  // Keep this phone's own newer "seen" time if it has not reached the database yet.
+  st.seen = Object.fromEntries([...new Set([...Object.keys(sn || {}), ...Object.keys(st.seen || {})])].map((k) => [k, Math.max((sn || {})[k] || 0, (st.seen || {})[k] || 0)]));
   st.apps = a || {};
   st.ready = r || {};
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));

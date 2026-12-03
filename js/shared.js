@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, messages: {}, shouts: {}, photos: {}, plans: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -141,6 +141,11 @@ export const shouts = () => live('shouts');
 export const addShout = (s) => addTo('shouts', s);
 export const removeShout = (id) => hide('shouts', id);
 
+/* ---------- trip money (parents): costs added, bills marked paid, payments between families ---------- */
+export const money = () => live('money');
+export const addMoney = (m) => addTo('money', { ...m, by: parent() || me() || 'A parent' });
+export const removeMoney = (id) => hide('money', id);
+
 /* ---------- plans the family adds to a day ---------- */
 export const plans = (date) => live('plans').filter((p) => p.date === date);
 export const addPlan = (p) => addTo('plans', { ...p, by: me() || 'Someone', in: { [me() || 'Someone']: true } });
@@ -223,7 +228,7 @@ async function pull() {
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));
   st.votes = v || {};
   // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos', 'plans'];
+  const colls = ['messages', 'shouts', 'photos', 'plans', 'money'];
   const got = await Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))));
   colls.forEach((coll, i) => got[i].forEach((x) => { st[coll][x.id] = x; st.since[coll] = Math.max(st.since[coll] || 0, x.ts || 0); }));
   st.rev = rev;

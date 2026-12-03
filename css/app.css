@@ -570,3 +570,50 @@ a.ticket-slot { color: var(--ink); }
 .fam-strip a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px; padding: 6px 2px; border-radius: 16px; font-family: var(--head); font-weight: 800; font-size: 12.5px; color: var(--ink); text-align: center; }
 .fam-strip a[aria-current="page"] { box-shadow: inset 0 0 0 2.5px var(--ink); }
 .my-ticket { background: #FFF3C4; }
+
+/* Trip money (parents) */
+.m-big { font-family: var(--head); font-weight: 900; font-size: 38px; line-height: 1.1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.m-yen { font-weight: 700; font-size: 16px; color: var(--muted); }
+.m-bar { height: 16px; border-radius: 8px; background: #FFE8D1; overflow: hidden; }
+.m-bar span { display: block; height: 100%; background: var(--green); }
+.m-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-box { border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.m-box b { font-size: 14px; font-weight: 800; }
+.m-box strong { font-family: var(--head); font-size: 22px; font-weight: 900; }
+.m-box small { font-size: 13px; font-weight: 600; }
+.m-box-paid { background: #DDF5EA; color: #0F5E42; }
+.m-box-due { background: #FFE8D1; color: #8A4200; }
+.m-owe { display: flex; align-items: center; gap: 10px; }
+.m-owe-amt { font-family: var(--head); font-size: 26px; font-weight: 900; color: #15805A; }
+.m-av { width: 44px; height: 44px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--head); font-weight: 900; font-size: 18px; }
+.m-soft { background: var(--bg); border-radius: 14px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.m-row { display: flex; gap: 12px; align-items: flex-start; padding: 14px; }
+.m-t { font-family: var(--head); font-weight: 800; font-size: 16px; line-height: 1.25; }
+.m-amt { display: flex; flex-direction: column; align-items: flex-end; text-align: right; white-space: nowrap; }
+.m-amt b { font-family: var(--head); font-weight: 900; font-size: 16px; }
+.m-amt small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.m-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.m-pill { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.m-paid { background: #DDF5EA; color: #0F5E42; }
+.m-due { background: #FFE8D1; color: #8A4200; }
+.m-est { background: #EFE8FC; color: #5A33B0; }
+.m-est-t { font-size: 12px; font-weight: 800; color: #5A33B0; }
+.m-all { background: #EEF1F7; color: #3A4458; }
+.m-cl { background: #DCE9FB; color: #164F9C; }
+.m-or { background: #FDEBD8; color: #8A4200; }
+.m-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.m-tile { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.m-tile b { font-family: var(--head); font-size: 18px; font-weight: 900; }
+.m-tile small { font-size: 13px; color: var(--muted); font-weight: 600; }
+.m-day { display: flex; gap: 12px; align-items: flex-start; }
+.m-date { width: 52px; flex: none; display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+.m-date b { font-family: var(--head); font-size: 24px; font-weight: 900; line-height: 1; }
+.m-date small { font-size: 11px; font-weight: 800; color: var(--muted); text-align: center; }
+.m-mark { align-self: flex-start; min-height: 44px; border: 2px solid #15805A; background: #FFFFFF; color: #15805A; border-radius: 12px; padding: 0 14px; font-weight: 800; font-size: 14px; }
+.m-person { display: flex; align-items: center; gap: 10px; }
+.m-fam { font-family: var(--head); font-weight: 900; font-size: 13px; letter-spacing: 0.06em; margin-top: 6px; }
+.m-split { display: flex; height: 22px; border-radius: 11px; overflow: hidden; }
+.m-split span { display: flex; align-items: center; padding-left: 8px; font-size: 12px; font-weight: 900; color: #FFFFFF; }
+.m-split span + span { color: var(--ink); }
+.m-radios, .m-cur { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-remove { align-self: flex-end; margin-top: -4px; }

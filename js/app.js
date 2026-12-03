@@ -6,6 +6,7 @@ import * as Wx from './weather.js';
 import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
 import { daysScreen, wireDays } from './days.js';
+import { budgetScreen, wireBudget } from './budget.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -693,7 +694,8 @@ function parentScreen() {
   return `<div class="screen">
     ${header('Parent mode', who ? `Unlocked for ${esc(who)} on this phone.` : 'For Steve, Katrina and Kim.', 'var(--ink)')}
     ${who ? `<div class="section stack">
-        <div class="card pad"><p class="title">You can now</p><ul class="bullets" style="margin-top:8px"><li>Change the times on any morning plan</li><li>See everyone's train tickets</li><li>See everyone's passports</li></ul></div>
+        <div class="card pad"><p class="title">You can now</p><ul class="bullets" style="margin-top:8px"><li>Change the times on any morning plan</li><li>See everyone's train tickets</li><li>See everyone's passports</li><li>See the trip money</li></ul></div>
+        <a class="card card-link" href="#/budget">${I.coins(36)}<span class="grow"><span class="title" style="display:block">Trip money</span><span class="sub" style="display:block">Spent, still to pay, and who owes who</span></span>${I.chevron()}</a>
         <a class="btn" href="#/mornings">Go to morning plans</a>
         <button type="button" class="btn ink" data-act="leave-parent">Leave parent mode</button>
       </div>`
@@ -993,6 +995,7 @@ function settings() {
     <div class="section"><p class="section-title">Family</p><div class="stack tight">
       <a class="card card-link" href="#/apps">${I.phone(36)}<span class="grow"><span class="title" style="display:block">Travel apps</span><span class="sub" style="display:block">The apps we need, and who has them</span></span>${I.chevron()}</a>
       <a class="card card-link" href="#/passports">${I.passport(36)}<span class="grow"><span class="title" style="display:block">Passports</span><span class="sub" style="display:block">Locked. Only parents can see everyone's.</span></span>${I.chevron()}</a>
+      ${isGrownUp() ? `<a class="card card-link" href="#/budget">${I.coins(36)}<span class="grow"><span class="title" style="display:block">Trip money</span><span class="sub" style="display:block">Parents only: spent, to pay, who owes who</span></span>${I.chevron()}</a>` : ''}
     </div></div>
     <div class="section"><p class="section-title">This phone</p><div class="stack tight">
       <a class="card card-link" href="#/me">${I.chat(36)}<span class="grow"><span class="title" style="display:block">Who are you?</span><span class="sub" style="display:block">${me ? `Set to ${esc(me)}` : 'Not set yet'}</span></span>${I.chevron()}</a>
@@ -1272,29 +1275,30 @@ function lockScreen(error) {
 
 /* ---------- router ---------- */
 const TABS = [
-  { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money'] },
+  { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money', 'budget'] },
   { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
   { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
-  journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'],
+  journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'], budget: ['#/parent', 'Parent mode'],
   map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
 const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today });
+const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
-    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg),
+    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
-  const [backTo, backLabel] = BACK[name] || ['#/home', 'Today'];
+  const [backTo, backLabel] = name === 'budget' && arg ? ['#/budget', 'Trip money'] : BACK[name] || ['#/home', 'Today'];
   const fab = name === 'home' || name === 'days' || name === 'chat' || name === 'tickets' ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
   app.innerHTML = fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
@@ -1304,6 +1308,7 @@ function render() {
   if (name === 'money') wireMoney(app);
   if (name === 'map') wireMap(app, mapCtx());
   if (name === 'days') wireDays(app, daysCtx());
+  if (name === 'budget') wireBudget(app, budgetCtx());
   if (name === 'chat') requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
 }
 

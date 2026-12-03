@@ -318,9 +318,10 @@ a.ticket-slot { color: var(--ink); }
 .chat-list { padding: 12px 12px 0; display: flex; flex-direction: column; gap: 6px; }
 .chat-day { align-self: center; margin: 10px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted); background: #E6ECF7; border-radius: 10px; padding: 3px 10px; }
 .bubble { max-width: 82%; align-self: flex-start; background: #FFFFFF; border-radius: 18px 18px 18px 6px; padding: 8px 12px 6px; box-shadow: var(--shadow); }
-.bubble b { display: block; font-size: 13px; color: var(--green); font-family: var(--head); }
+.bubble b { display: block; font-size: 14px; color: var(--who, var(--green)); font-family: var(--head); }
 .bubble p { font-size: 16px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble time { display: block; text-align: right; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.bubble:not(.mine) { border-left: 5px solid var(--who, var(--green)); }
 .bubble.mine { align-self: flex-end; background: #D7F2E6; border-radius: 18px 18px 6px 18px; }
 .chat-form { position: fixed; left: 0; right: 0; bottom: calc(66px + var(--safe-bottom)); z-index: 11; max-width: 520px; margin: 0 auto; display: flex; gap: 8px; padding: 8px 12px; background: var(--bg); border-top: 1px solid var(--line); }
 .chat-form textarea { flex: 1; font: inherit; font-size: 17px; min-height: 46px; max-height: 120px; resize: none; border: 2px solid #C9D3E6; border-radius: 23px; padding: 10px 14px; background: #FFFFFF; color: var(--ink); }

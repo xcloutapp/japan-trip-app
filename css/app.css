@@ -438,6 +438,10 @@ a.ticket-slot { color: var(--ink); }
 .pp dt { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .pp dd { margin: 2px 0 0; font-family: var(--head); font-weight: 800; font-size: 16px; overflow-wrap: anywhere; }
 .pp dd[data-copy] { color: var(--blue); cursor: pointer; }
+.pp-copy { margin: 0; padding: 10px; }
+.pp-copy img { display: block; width: 100%; aspect-ratio: 125 / 88; object-fit: cover; border-radius: 10px; background: #F4F1EC; cursor: zoom-in; }
+.pp-copy figcaption { margin-top: 8px; font-size: 15px; color: var(--muted); }
+.pp-copy figcaption b { color: var(--ink); }
 
 /* coming up */
 .up-btn { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 22px; background: var(--ink); color: #FFFFFF; box-shadow: var(--shadow); }

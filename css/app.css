@@ -237,6 +237,7 @@ p { margin: 0; }
 .big-en { font-size: 16px; color: var(--muted); }
 .big-actions { display: flex; gap: 10px; margin-top: 10px; }
 .big-actions button { flex: 1; min-height: 56px; border-radius: 28px; border: 0; background: var(--ink); color: #FFFFFF; font-family: var(--head); font-weight: 800; font-size: 17px; }
+.big-actions button.save-pic { background: var(--green); }
 .big-actions button[data-act='speak'] { background: var(--teal); }
 .photo-zoom { background: #000000; padding: calc(12px + var(--safe-top)) 8px calc(12px + var(--safe-bottom)); }
 .photo-zoom img { max-height: 82vh; width: auto; max-width: 100%; margin: 0 auto; object-fit: contain; }

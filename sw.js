@@ -1,10 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-<<<<<<< HEAD
 const VERSION = '202612060323';
-=======
-const VERSION = '202612032049';
->>>>>>> origin/main
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",

@@ -55,21 +55,14 @@ function statusBadge(j) {
   return '';
 }
 function journeyCard(j) {
-  return `<a class="card journey card-link" href="#/journey/${j.id}" style="display:flex">
-    ${j.photo ? `<img class="photo" src="${j.photo}" alt="" loading="lazy">` : ''}
-    <div class="row">
-      ${I.kindTile(j.kind)}
-      <div class="grow">
-        <p class="eyebrow">${fmt(j.date)}</p>
-        <p class="title" style="margin-top:3px">${esc(j.title)}</p>
-        <p class="sub">${esc(j.sub)}</p>
-      </div>
-    </div>
-    <div class="badges">${bagBadge(j.bags)}${statusBadge(j)}</div>
-  </a>`;
+  const first = (j.steps.find((x) => /\d/.test(x.time || '')) || {}).time || '';
+  const st = status(j);
+  const flag = st === 'book' ? '<span class="flag red">To book</span>' : st === 'tap' ? '<span class="flag">Suica</span>' : '';
+  const bags = j.bags === 'big' ? 'Big bags' : j.bags === 'small' ? 'Backpacks' : 'Day bags';
+  return `<a class="lrow jrow" href="#/journey/${j.id}">${j.photo ? `<img class="lthumb" src="${j.photo}" alt="" loading="lazy">` : `<span class="lthumb">${I.kindTile(j.kind, 44)}</span>`}<span class="grow"><b>${esc(j.title)}</b><small>${first ? `${esc(first)} · ` : ''}${esc(j.sub)}</small><small>${bags}</small></span>${flag}${I.chevron(16)}</a>`;
 }
 const header = (title, lead, color, dark = false) => `
-  <header class="bar${dark ? ' dark-text' : ''}" style="background:${color}">
+  <header class="bar plain">
     <div class="back-space"></div>
     <h1>${title}</h1>
     ${lead ? `<p class="lead">${lead}</p>` : ''}
@@ -82,87 +75,80 @@ function home() {
   const after = t > T.end;
   const during = !before && !after;
   const left = daysBetween(t, T.start);
-  const next = T.journeys.find((j) => j.date >= t);
   const todo = toBook();
-
-  let heroBottom;
-  if (before) heroBottom = `<div class="count"><b>${left}</b><span>${left === 1 ? 'day' : 'days'} to go!</span></div>`;
-  else if (during) heroBottom = `<div class="count"><b>Day ${daysBetween(T.start, t) + 1}</b><span>of ${daysBetween(T.start, T.end) + 1} · ${fmt(t)}</span></div>`;
-  else heroBottom = `<div class="count"><span>Welcome home! What a trip.</span></div>`;
-
-  const nextCard = next ? `<a class="card lift pad row float-card" href="#/journey/${next.id}">
-      ${I.kindTile(next.kind)}
-      <div class="grow">
-        <p class="eyebrow">${next.date === t ? 'Today' : 'Next up'} · ${fmt(next.date)}</p>
-        <p class="title" style="margin-top:4px;font-size:19px">${esc(next.title)}</p>
-        <p class="sub">${esc(next.sub)}</p>
-      </div>
-      <span style="color:var(--ink)">${I.chevron()}</span>
-    </a>` : '<div class="float-card"></div>';
-
-  let todayBlock = '';
-  if (during) {
-    const tonight = hotelFor(t);
-    const todays = T.journeys.filter((j) => j.date === t && j.id !== (next && next.id));
-    const places = T.places.filter((p) => p.date === t);
-    todayBlock = `
-      ${tonight ? `<div class="section"><p class="section-title">Tonight we sleep at</p>
-        <a class="card card-link tonight" href="#/hotel/${tonight.id}">${I.hotel(40)}<span class="grow"><span class="title" style="display:block">${esc(tonight.short)}</span><span class="sub" style="display:block">${esc(tonight.city)}</span></span>${I.chevron()}</a></div>` : ''}
-      ${todays.length ? `<div class="section"><p class="section-title">Also today</p><div class="stack">${todays.map(journeyCard).join('')}</div></div>` : ''}
-      ${places.length ? `<div class="section"><p class="section-title">Today's big things</p><div class="stack">${places.map(placeCard).join('')}</div></div>` : ''}`;
-  }
-
-  const placeImg = (T.places.find((p) => p.date >= t) || T.places[0]).img;
-  return `<div class="screen">
-    <header class="hero">
-      <div class="sun"></div>
-      <a class="hero-me" href="#/settings" aria-label="Settings, parent mode and passports">${S.me() ? esc(S.me()) : 'Who are you?'} ${I.gear(20)}</a>
-      <p class="who">${esc(T.families)}</p>
-      <h1>${esc(T.title)}</h1>
-      ${heroBottom}
+  const m = morningFor(t);
+  const times = m ? S.timesFor(m) : [];
+  const lobby = times.find((x) => x.kind === 'lobby') || times[times.length - 1];
+  const rest = times.filter((x) => x !== lobby && x.kind);
+  const me = S.me();
+  const k = me && T.tickets.find((x) => x.date >= t && daysBetween(t, x.date) <= 1 && (x.seats || []).some((s) => s.name === me));
+  const seat = k && k.seats.find((x) => x.name === me);
+  const tonight = hotelFor(t);
+  const items = during ? itemsFor(t).filter((x) => x.mins >= 0 && !(lobby && x.title === lobby.title) && !rest.some((r) => r.title === x.title)).sort((a, b) => a.mins - b.mins) : [];
+  const allDay = during ? itemsFor(t).filter((x) => x.mins < 0) : [];
+  const nowD = new Date();
+  const nextUp = items.find((x) => t > iso(nowD) || x.mins >= nowD.getHours() * 60 + nowD.getMinutes());
+  const ready = readyGaps();
+  const msg = S.messages().slice(-1)[0];
+  const n = unread();
+  const top = during ? `${fmt(t)} · Day ${daysBetween(T.start, t) + 1} of ${daysBetween(T.start, T.end) + 1}` : before ? `${left} ${left === 1 ? 'day' : 'days'} to go` : 'Home again';
+  const dayTitle = during ? (T.journeys.find((j) => j.date === t) || {}).title || (tonight ? tonight.city : '') : T.title;
+  return `<div class="screen today">
+    <header class="t-head">
+      <div class="row"><p class="t-date grow">${top}</p><a class="me-btn" href="${me ? '#/settings' : '#/me'}" aria-label="Settings">${me ? esc(me) : 'Who are you?'} ${I.gear(18)}${ready.mine.length ? '<b class="me-dot" aria-label="Not set up yet"></b>' : ''}</a></div>
+      <h1>${(() => { const out = T.hotels.find((h) => h.checkOut === t); return during && tonight ? (out ? `${esc(out.city)} to ${esc(tonight.city)}` : esc(tonight.city)) : esc(T.title); })()}</h1>
     </header>
-    ${nextCard}
-    ${myTicketCard(t)}
-    ${homeMornings(t)}
-    ${todayBlock}
-    ${latestMessage()}
-    <div class="tiles">
-      <a class="big-tile" href="#/trip" style="background:var(--blue);color:#FFFFFF">${I.bulletTrain(64)}<span>Getting around</span></a>
-      <a class="big-tile" href="#/days" style="background:var(--teal);color:#FFFFFF">${I.tripMap(52)}<span>Day by day</span></a>
-      <a class="big-tile" href="#/hotels" style="background:#FFD6E4">${I.hotel(44)}<span>Hotels</span></a>
-      <a class="big-tile" href="#/tickets" style="background:#FFE58A">${I.ticket(44)}<span>Tickets</span></a>
-      <a class="wide-tile" href="#/places"><img src="${placeImg}" alt=""><span>Places and big days</span></a>
-      <a class="big-tile small" href="#/phrases" style="background:#D6F1F8"><span class="say" lang="ja">こんにちは</span><span>Phrases and translate</span></a>
+    ${ready.mine.length || ready.others.length ? `<div class="section"><a class="list lrow ready-row" href="${ready.href}"><span class="ready-ico">!</span><span class="grow"><b>Get ready</b><small>${esc([...ready.mine, ...ready.others].join(' · '))}</small></span>${I.chevron(16)}</a></div>` : ''}
+    ${before ? `<div class="now">
+      <p class="now-k">We fly ${fmt(T.start)}</p>
+      <p class="now-t">${left}<span>${left === 1 ? 'day to go' : 'days to go'}</span></p>
+      <p class="now-s">${(() => { const f = T.journeys.find((j) => j.date === T.start); return f ? esc(f.title) + ' · ' + esc(f.sub) : ''; })()}</p>
     </div>
-    ${pushOn() ? '' : `<div class="section">${remindCard().replace('class="note', 'class="note flush')}</div>`}
-    <div class="section">
-      <a class="card card-link money-link" href="#/money"><span class="money-icon">¥</span><span class="grow"><span class="title" style="display:block">Money converter</span><span class="sub" style="display:block">Yen to Australian dollars, and back</span></span>${I.chevron()}</a>
-    </div>
-    <div class="section">
-      <p class="section-title">Find nearby</p>
-      <div class="nearby">
-        <a href="https://maps.apple.com/?q=7-Eleven" target="_blank" rel="noopener"><span class="seven">7</span>7-Eleven</a>
-        <a href="https://maps.apple.com/?q=restaurants" target="_blank" rel="noopener"><span class="dot" style="background:var(--red)"></span>Food</a>
-        <a href="https://maps.apple.com/?q=train%20station" target="_blank" rel="noopener"><span class="dot" style="background:var(--green)"></span>Station</a>
-        <a href="https://maps.apple.com/?q=ATM" target="_blank" rel="noopener"><span class="dot" style="background:var(--blue)"></span>ATM</a>
-      </div>
-      <p class="sub" style="margin-top:6px">Opens Apple Maps near where you are. 7-Eleven ATMs take Australian cards.</p>
-    </div>
-    <div class="section">
-      <a class="row section-link" href="#/weather"><span class="section-title grow" style="margin:0">${during ? 'Weather today and tomorrow' : 'Weather in Japan'}</span><span class="more">All days ${I.chevron(16)}</span></a>
-      <div class="stack tight" data-weather="next" style="margin-top:10px"><p class="sub">Loading the weather…</p></div>
-    </div>
-    ${todo.length && isGrownUp() ? `<div class="section">
-      <p class="section-title">Still to book (parents)</p>
-      <a class="card card-link" href="#/tickets">
-        <span class="num-badge">${todo.length}</span>
-        <span class="grow" style="font-size:15px">${esc(summariseTodo(todo))}</span>
-        ${I.chevron()}
-      </a></div>` : ''}
-    <div class="section"><div class="link-row" style="justify-content:center;margin:0"><a href="#/mornings">${I.clock(20)} Morning plans</a><a href="#/settings">${I.gear(18)} Settings and parent mode</a></div></div>
-    <p class="small-print" style="margin-top:12px">Trip details updated ${fmt(T.updated)}</p>
+    ${todo.length && isGrownUp() ? `<div class="section"><p class="h2">Still to book <span class="fam-n">${todo.length}</span></p><div class="list">${todo.map((b) => `<a class="lrow" href="#/journey/${b.journey.id}"><span class="lt">${dayNum(b.journey.date)}<i>Dec</i></span><span class="grow"><b>${esc(b.label)}</b><small>${esc(b.site || '')}</small></span><span class="flag red">Book</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
+    <div class="section"><p class="h2">First day · ${fmt(T.start)}</p><div class="list">${itemsFor(T.start).sort((a, b) => a.mins - b.mins).map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${x.mins < 0 ? 'Later' : showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
+    ${during && !lobby && nextUp ? `<a class="now" href="${nextUp.href}">
+      <p class="now-k">Next</p>
+      <p class="now-t">${showClock(nextUp.mins).replace(/(am|pm)$/, '<span>$1</span>')}</p>
+      <p class="now-s">${esc(nextUp.title)}${nextUp.sub ? `<br>${esc(nextUp.sub)}` : ''}</p>
+    </a>` : ''}
+    ${lobby ? `<a class="now" href="#/morning/${t}">
+      <p class="now-k">Be downstairs by</p>
+      <p class="now-t">${esc(lobby.time.replace(/(am|pm)$/, ''))}<span>${esc((lobby.time.match(/(am|pm)$/) || [''])[0])}</span></p>
+      <p class="now-s">${rest.map((r) => `${esc(r.title)} ${esc(r.time)}`).join(' · ')}${lobby.detail ? `<br>${esc(lobby.detail)}` : ''}</p>
+    </a>` : ''}
+    ${k ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
+    ${items.length || allDay.length ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
+    ${msg ? `<div class="section"><p class="h2">Family${n ? ` <span class="fam-n">${n}</span>` : ''}</p><a class="list lrow msg" href="#/chat"><span class="grow"><b>${esc(msg.from)}</b><small>${esc(msg.text)}</small></span>${I.chevron(16)}</a></div>` : ''}
+    <div class="section"><div class="quick">
+      <a href="#/money"><span>¥</span>Money</a>
+      <a href="#/phrases"><span lang="ja">あ</span>Phrases</a>
+      <a href="#/weather"><span data-weather="temp">${I.weatherIcon('part', 28)}</span>Weather</a>
+      <a href="https://maps.apple.com/?q=7-Eleven" target="_blank" rel="noopener"><span>7</span>7-Eleven</a>
+      <a href="https://maps.apple.com/?q=restaurants" target="_blank" rel="noopener"><span>🍜</span>Food</a>
+    </div></div>
+    ${todo.length && isGrownUp() && !before ? `<div class="section"><a class="list lrow" href="#/tickets"><span class="grow"><b>Still to book</b><small>${esc(summariseTodo(todo))}</small></span><span class="flag red">${todo.length}</span>${I.chevron(16)}</a></div>` : ''}
+    <p class="small-print" style="margin-top:20px">Trip details updated ${fmt(T.updated)}</p>
     <div class="end-space"></div>
   </div>`;
+}
+
+// What still needs setting up: apps to install, reminders, and who is using this phone.
+function readyGaps() {
+  const me = S.me();
+  const mine = [];
+  const others = [];
+  if (!me) return { mine: ['Pick your name'], others, href: '#/me' };
+  const got = S.apps();
+  const has = (a, n) => !!((got[a.id] || {})[n]);
+  const needs = (a, n) => a.who === 'all' || (T.parents || []).includes(n);
+  const missing = APPS.filter((a) => needs(a, me) && !has(a, me));
+  if (missing.length) mine.push(missing.length === 1 ? `Install ${missing[0].name}` : `${missing.length} apps to install`);
+  if (pushSupported() && !pushOn()) mine.push('Reminders off');
+  if (isGrownUp()) {
+    const behind = NAMES().filter((n) => n !== me && APPS.some((a) => needs(a, n) && !has(a, n)));
+    if (behind.length) others.push(`${behind.length > 2 ? `${behind.length} others` : behind.join(' and ')} still need apps`);
+  }
+  return { mine, others, href: '#/apps' };
 }
 
 const isGrownUp = () => !!S.parent() || (T.parents || []).includes(S.me());
@@ -236,7 +222,7 @@ function trip() {
         <span class="grow">${fmt(d)}${d === t ? '<span class="today-pill">Today</span>' : ''}${open ? '' : `<small>${js.length} journey${js.length > 1 ? 's' : ''}</small>`}</span>
         <span class="day-chev">${I.chevron(18)}</span>
       </button>
-      ${open ? `<div class="stack">${js.map(journeyCard).join('')}</div>` : ''}
+      ${open ? `<div class="list">${js.map(journeyCard).join('')}</div>` : ''}
     </div>`;
   }).join('');
   const todo = T.journeys.filter((j) => status(j) === 'book').length;
@@ -271,7 +257,7 @@ function journey(id) {
 
   const head = j.photo
     ? `<div class="photo-head"><img src="${j.photo}" alt=""></div>`
-    : `<div class="plain-head" style="background:${k.tint}"><div style="display:flex;justify-content:flex-end">${I.kindTile(j.kind, 96)}</div></div>`;
+    : `<div class="plain-head"></div>`;
 
   let bagNote;
   if (j.bags === 'big') bagNote = `<div class="note note-orange"><span style="display:flex;flex-shrink:0">${I.suitcase(44)}${I.backpack(40)}</span><div><p class="title">Suitcases and backpacks</p><p>Everyone brings their big suitcase and their backpack.</p></div></div>`;
@@ -328,8 +314,8 @@ function placeCard(p) {
   return `<div class="card photo-card place">
     <img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
     <div class="pad row" style="gap:12px;padding:12px 16px 14px">
-      <div class="date-block"><b>${dayNum(p.date)}</b><small>DEC</small></div>
-      <p class="sub" style="margin:0">${esc(p.note)}</p>
+      <div class="date-block"><b>${dayNum(p.date)}</b><small>Dec</small></div>
+      <div class="grow"><p class="title" style="font-size:17px">${esc(p.name)}</p><p class="sub" style="margin:0">${esc(p.note)}</p></div>
     </div>
   </div>`;
 }
@@ -434,6 +420,7 @@ function hotels() {
         return `<a class="card photo-card card-link-block${now ? ' tonight' : ''}" href="#/hotel/${h.id}">
           <img src="${h.img}" alt="${esc(h.name)}" loading="lazy">
           <div class="pad stack tight">
+            <p class="title" style="font-size:19px">${esc(h.name)} <span class="sub" style="font-size:15px">· ${esc(h.city)}</span></p>
             <div class="row" style="gap:10px"><span class="nights">${n} night${n > 1 ? 's' : ''}</span><span class="title grow" style="font-size:17px">${fmt(h.checkIn)} to ${fmt(h.checkOut)}</span>${I.chevron()}</div>
             ${now ? '<p class="eyebrow" style="color:var(--pink)">We are here tonight</p>' : ''}
             <p class="sub" style="margin:0">${esc(h.note)}</p>
@@ -813,6 +800,7 @@ async function hydrateWeather() {
   boxes.forEach((box) => {
     const mode = box.dataset.weather;
     let list = all.filter((w) => w.date >= t);
+    if (mode === 'temp') { if (list.length) box.textContent = `${list[0].max}°`; return; }
     if (mode === 'next') list = list.slice(0, 2);
     box.innerHTML = list.length ? list.map((w, i) => wxCard(w, mode === 'next' && i === 0)).join('') : '<p class="empty">The trip is over. Welcome home!</p>';
   });
@@ -1082,6 +1070,7 @@ function settings() {
       ${pushOn() ? `<div class="card">${sw('remind', 'Morning reminders', '10 minutes before each morning plan time')}${sw('chat', 'Message alerts', 'When someone sends a family message')}</div>` : remindCard().replace('class="note', 'class="note flush')}
     </div>
     <div class="section"><p class="section-title">Family</p><div class="stack tight">
+      <a class="card card-link" href="#/mornings">${I.clock(36)}<span class="grow"><span class="title" style="display:block">Morning plans</span><span class="sub" style="display:block">Wake-up, bags and lobby times for each big morning</span></span>${I.chevron()}</a>
       <a class="card card-link" href="#/apps">${I.phone(36)}<span class="grow"><span class="title" style="display:block">Travel apps</span><span class="sub" style="display:block">The apps we need, and who has them</span></span>${I.chevron()}</a>
       <a class="card card-link" href="#/passports">${I.passport(36)}<span class="grow"><span class="title" style="display:block">Passports</span><span class="sub" style="display:block">Locked. Only parents can see everyone's.</span></span>${I.chevron()}</a>
       ${isGrownUp() ? `<a class="card card-link" href="#/budget">${I.coins(36)}<span class="grow"><span class="title" style="display:block">Trip money</span><span class="sub" style="display:block">Parents only: spent, to pay, who owes who</span></span>${I.chevron()}</a>` : ''}
@@ -1124,7 +1113,8 @@ function appsScreen() {
     <tbody>${APPS.map((a) => `<tr><th>${esc(a.name)}</th>${NAMES().map((n) => needs(a, n) ? `<td><button type="button" class="cell${has(a, n) ? ' yes' : ''}" data-app="${a.id}|${esc(n)}" aria-label="${esc(n)} ${esc(a.name)}">${has(a, n) ? '✓' : ''}</button></td>` : '<td class="na">·</td>').join('')}</tr>`).join('')}</tbody></table></div>
     <p class="sub" style="margin-top:8px">Tap a box to tick it for someone. A dot means they don't need it.</p></div>` : '';
   return `<div class="screen">
-    ${header('Travel apps', 'Get these before we fly, then tick them off.', 'var(--ink)')}
+    ${header('Get ready', 'Install these before we fly, then tick them off.', 'var(--ink)')}
+    ${pushOn() ? '' : `<div class="section" style="padding-bottom:0">${remindCard().replace('class="note', 'class="note flush')}</div>`}
     <div class="section"><div class="stack tight">${mine.map((a) => `<div class="card pad app-row">
       <div class="row" style="align-items:flex-start"><div class="grow"><p class="title">${esc(a.name)}</p><p class="sub">${esc(a.why)}</p></div>
       <button type="button" class="vote-btn" data-app="${a.id}|${esc(me)}" aria-pressed="${has(a, me)}">${has(a, me) ? '✓ Got it' : 'Got it?'}</button></div>
@@ -1332,7 +1322,7 @@ async function turnOnPush(btn) {
 // Under the Messages tab: the other things the family shares, one tap away.
 function familyStrip(on) {
   const items = [['chat', 'Chat', I.chat(26), '#D7F2E6'], ['days', 'Day plans', I.tripMap(26), '#D6F1F8'], ['shout', 'Shout', I.coins(26), '#FFF3C4'], ['diary', 'Photos', I.photoBook(26), '#FFD6E4'], ['dinner', 'Dinner', '<span class="big-emoji" style="font-size:22px">🍜</span>', '#FFE0DB']];
-  return `<nav class="fam-strip" aria-label="Family">${items.map(([id, label, ic, bg]) => `<a href="#/${id}" style="background:${bg}"${id === on ? ' aria-current="page"' : ''}>${ic}<span>${label}</span></a>`).join('')}</nav>`;
+  return `<nav class="seg" aria-label="Family">${items.map(([id, label]) => `<a href="#/${id}"${id === on ? ' aria-current="page"' : ''}>${id === 'days' ? 'Plans' : label}</a>`).join('')}</nav>`;
 }
 
 /* ---------- lock screen ---------- */

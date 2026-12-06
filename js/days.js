@@ -115,11 +115,11 @@ export function daysScreen(ctx, arg) {
       ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
     </div></div>
     ${plansBlock(ctx, date)}
-    <div class="section"><p class="section-title">The whole trip</p><div class="fam-tiles">
-      <a href="#/trip" style="background:var(--blue);color:#FFFFFF">${I.bulletTrain(40)}<span>Getting around</span></a>
-      <a href="#/hotels" style="background:#FFD6E4">${I.hotel(36)}<span>Hotels</span></a>
-      <a href="#/places" style="background:#D6F1F8">${I.tripMap(36)}<span>Places</span></a>
-      <a href="#/bags" style="background:#FFE8D1">${I.suitcase(30)}${I.backpack(26)}<span>Our bags</span></a>
+    <div class="section"><p class="section-title">The whole trip</p><div class="list">
+      <a class="lrow" href="#/trip"><span class="lthumb doc-ic">${I.bulletTrain(30)}</span><span class="grow"><b>Getting around</b><small>Every train, van, bus and flight</small></span>${I.chevron(16)}</a>
+      <a class="lrow" href="#/hotels"><span class="lthumb doc-ic">${I.hotel(28)}</span><span class="grow"><b>Hotels</b><small>Where we sleep each night</small></span>${I.chevron(16)}</a>
+      <a class="lrow" href="#/places"><span class="lthumb doc-ic">${I.tripMap(28)}</span><span class="grow"><b>Places</b><small>The big things we're seeing</small></span>${I.chevron(16)}</a>
+      <a class="lrow" href="#/bags"><span class="lthumb doc-ic">${I.suitcase(24)}</span><span class="grow"><b>Our bags</b><small>Where the suitcases are each day</small></span>${I.chevron(16)}</a>
     </div></div>
     <p class="small-print">Map outlines: Global Map Japan (GSI) and Natural Earth.</p>
     <div class="end-space"></div>
@@ -157,6 +157,21 @@ function plansBlock({ esc, I }, date) {
     <p class="section-title">Our plans for this day</p>
     <p class="sub" style="margin:-4px 0 10px">Anyone can add an idea. It shows on everyone's phone. Tap "I'm in" to join.</p>
     <div class="stack">${rows || '<p class="empty">No plans yet. Add the first one.</p>'}${form}</div>
+  </div>`;
+}
+
+// Messages > Plans: the family's ideas for each day, without leaving Messages.
+export function plansScreen(ctx, arg) {
+  const { T, esc, header, today, familyStrip } = ctx;
+  const all = (T.days || []).map((x) => x.date);
+  const t = today();
+  const date = all.includes(arg) ? arg : all.includes(t) ? t : all[0];
+  return `<div class="screen">
+    ${header('Plans', 'Ideas for each day. Everyone sees them.', 'var(--ink)')}
+    ${familyStrip('plans')}
+    <div class="night-row">${all.map((d) => `<a href="#/plans/${d}" class="night${d === date ? ' on' : ''}">${wday(d)}<b>${dnum(d)}</b>${S.plans(d).length ? `<i class="plan-dot">${S.plans(d).length}</i>` : ''}</a>`).join('')}</div>
+    ${plansBlock(ctx, date).replace('Our plans for this day', esc(`Plans for ${wday(date)} ${dnum(date)} Dec`))}
+    <div class="end-space"></div>
   </div>`;
 }
 

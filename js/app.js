@@ -1290,8 +1290,15 @@ function passports() {
         ? `<div class="section stack tight">${NAMES().map((n) => card(n, ppState.people[n])).join('')}</div>`
         : `<div class="section">${card(me, mine)}${mine ? '' : `<button class="btn" type="button" data-pp-edit="${esc(me)}">Add my passport</button>`}</div>`;
   }
+  const copies = T.passportCopies || {};
+  const haveCopy = NAMES().filter((n) => copies[n]);
+  const missing = NAMES().filter((n) => !copies[n]);
+  const copiesHtml = haveCopy.length ? `<div class="section"><p class="section-title">Passport copies</p><div class="stack">
+      ${haveCopy.map((n) => `<figure class="card pp-copy"><img data-file="${esc(copies[n])}" data-zoom data-caption="${esc(n)}'s passport" alt="${esc(n)}'s passport photo page"><figcaption><b>${esc(n)}</b> · tap to show full screen</figcaption></figure>`).join('')}
+    </div>${missing.length ? `<p class="small-print">Still to add: ${esc(missing.join(', '))}.</p>` : ''}</div>` : '';
   return `<div class="screen">
     ${header('Passports', 'Scrambled before they leave the phone. Only the parent password opens them all.', 'var(--ink)')}
+    ${copiesHtml}
     ${body}
     <p class="small-print">Your own passport also stays on your phone, so it works with no internet. Tap a passport number to copy it.</p>
     <div class="end-space"></div>

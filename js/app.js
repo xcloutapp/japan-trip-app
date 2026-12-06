@@ -1021,6 +1021,27 @@ function picturePrompt(files) {
     render();
   });
 }
+// A Save button on a full-size picture. On iPhone it opens the share sheet, where "Save Image" puts
+// it in Photos; elsewhere it downloads the file.
+function addSaveButton(box, blob, name) {
+  if (!box) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Save picture';
+  btn.className = 'save-pic';
+  btn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const file = new File([blob], name, { type: blob.type || 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch { /* closed the share sheet */ }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  box.querySelector('.big-actions').prepend(btn);
+}
 async function hydrateThumbs() {
   for (const img of app.querySelectorAll('img[data-thumb]')) {
     const id = img.dataset.thumb;
@@ -1597,7 +1618,13 @@ app.addEventListener('click', async (e) => {
     zoom(small.src || '', false, m ? `${m.from}, ${dayStr(m.at)} ${timeStr(m.at)}` : '');
     const data = await S.fullPicture(id);
     const shown = document.querySelector('.photo-zoom img');
-    if (data && shown) { try { shown.src = URL.createObjectURL(await openSealed(T, data)); } catch { /* keep the small one */ } }
+    if (data && shown) {
+      try {
+        const blob = await openSealed(T, data);
+        shown.src = URL.createObjectURL(blob);
+        addSaveButton(shown.closest('.photo-zoom'), blob, `${m ? m.from : 'picture'}-${id}.jpg`);
+      } catch { /* keep the small one */ }
+    }
     return;
   }
   if (t.dataset.msg) { pickedMsg = pickedMsg === t.dataset.msg ? null : t.dataset.msg; render(); return; }

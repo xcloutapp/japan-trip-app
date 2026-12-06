@@ -439,7 +439,7 @@ a.ticket-slot { color: var(--ink); }
 .pp dd { margin: 2px 0 0; font-family: var(--head); font-weight: 800; font-size: 16px; overflow-wrap: anywhere; }
 .pp dd[data-copy] { color: var(--blue); cursor: pointer; }
 .pp-copy { margin: 0; padding: 10px; }
-.pp-copy img { display: block; width: 100%; aspect-ratio: 125 / 88; object-fit: cover; border-radius: 10px; background: #F4F1EC; cursor: zoom-in; }
+.pp-copy img { display: block; width: 100%; height: auto; min-height: 120px; border-radius: 10px; background: #F4F1EC; cursor: zoom-in; }
 .pp-copy figcaption { margin-top: 8px; font-size: 15px; color: var(--muted); }
 .pp-copy figcaption b { color: var(--ink); }
 

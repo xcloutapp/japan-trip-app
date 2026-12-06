@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612062103';
+const VERSION = '202612062106';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -41,11 +41,11 @@ const FILES = [
   "data/files/t19-8C.enc",
   "data/files/t19-8D.enc",
   "data/files/usj-1.enc",
+  "data/files/vj-3a0b06b64919.enc",
   "data/files/vj-6bede9a59b38.enc",
-  "data/files/vj-7f0cd78d8d82.enc",
   "data/files/vj-95539cc7e98b.enc",
-  "data/files/vj-af2d70578780.enc",
   "data/files/vj-e233cb449bed.enc",
+  "data/files/vj-f082fecef45a.enc",
   "data/trip.enc.json",
   "fonts/inter.woff2",
   "fonts/nunito.woff2",

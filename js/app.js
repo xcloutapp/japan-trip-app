@@ -1,5 +1,5 @@
 import * as I from './icons.js';
-import { unlock, savedCode, forgetCode, openFile } from './lock.js';
+import { unlock, savedCode, forgetCode, openFile, sealBlob, openSealed } from './lock.js';
 import { addPhoto, removePhoto, photosFor, shrink } from './store.js';
 import * as S from './shared.js';
 import * as Wx from './weather.js';
@@ -967,16 +967,70 @@ function chat() {
     const picked = pickedMsg === m.id;
     const showSeen = mine && (picked || m === lastMine);
     const tools = picked && canDelete(m) ? `<div class="bubble-tools${mine ? ' mine' : ''}"><button type="button" class="chip" data-unmsg="${esc(m.id)}">🗑 Delete</button></div>` : '';
-    return `${sep}<div class="bubble${mine ? ' mine' : ''}${picked ? ' picked' : ''}" style="--who:${nameColour(m.from)}" data-msg="${esc(m.id)}">${mine ? '' : `<b>${esc(m.from)}</b>`}<p>${esc(m.text)}</p><time>${showSeen ? seenLine(m) : ''}${timeStr(m.at)}</time></div>${tools}`;
+    return `${sep}<div class="bubble${mine ? ' mine' : ''}${picked ? ' picked' : ''}" style="--who:${nameColour(m.from)}" data-msg="${esc(m.id)}">${mine ? '' : `<b>${esc(m.from)}</b>`}${m.pic ? `<button type="button" class="msg-pic" data-mpic="${esc(m.id)}" aria-label="Show the picture full screen"><img data-thumb="${esc(m.id)}" alt="Picture from ${esc(m.from)}"></button>` : ''}${m.pic && m.text === S.PIC_TEXT ? '' : `<p>${esc(m.text)}</p>`}<time>${showSeen ? seenLine(m) : ''}${timeStr(m.at)}</time></div>${tools}`;
   }).join('');
   return `<div class="screen chat-screen">
     ${header('Messages', 'The whole family sees these.', 'var(--green)')}
     ${familyStrip('chat')}
-    ${list.length ? '<p class="chat-tip">Tap a message to delete it or see who has seen it.</p>' : ''}
+    ${list.length ? '<p class="chat-tip">Tap a message to delete it or see who has seen it. Tap 📷 to send a picture or screenshot.</p>' : ''}
     <div class="chat-list">${rows || '<p class="empty">No messages yet. Say hello!</p>'}</div>
     ${syncLine()}
-    <form class="chat-form" id="chatform"><textarea name="text" rows="1" placeholder="Message the family" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
+    <form class="chat-form" id="chatform"><label class="pic-btn" aria-label="Send a picture">${I.camera(26)}<input type="file" accept="image/*" multiple data-msgpic hidden></label><textarea name="text" rows="1" placeholder="Message the family" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
   </div>`;
+}
+
+// Pictures in Messages (for example Visit Japan Web QR screenshots). They are locked with the family
+// file key on this phone before they go online, and kept sharp enough for a QR code to scan.
+const thumbCache = new Map();
+async function msgPicBlob(file) {
+  for (const [max, q] of [[2000, 0.88], [1600, 0.8], [1200, 0.72]]) {
+    const b = await shrink(file, max, q);
+    if (b.size < 690000) return b;
+  }
+  return shrink(file, 1000, 0.65);
+}
+function picturePrompt(files) {
+  const urls = files.map((f) => URL.createObjectURL(f));
+  const el = document.createElement('div');
+  el.className = 'big-show sheet';
+  el.innerHTML = `<form class="sheet-card" id="msgpicform"><div class="pic-previews">${urls.map((u) => `<img src="${u}" alt="">`).join('')}</div>
+    <label class="title" for="mcap">${files.length > 1 ? `Send ${files.length} pictures` : 'Send this picture'} to the family. Add a note (optional)</label>
+    <input id="mcap" class="text-input" maxlength="300" placeholder="Our arrival QR codes">
+    <button class="btn" type="submit">Send</button><button class="btn ink" type="button" data-act="cancel">Cancel</button></form>`;
+  document.body.appendChild(el);
+  const close = () => { el.remove(); urls.forEach((u) => URL.revokeObjectURL(u)); };
+  el.querySelector('[data-act=cancel]').addEventListener('click', close);
+  el.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = el.querySelector('button[type=submit]');
+    btn.disabled = true;
+    const note = el.querySelector('#mcap').value.trim();
+    try {
+      for (let i = 0; i < files.length; i++) {
+        btn.textContent = files.length > 1 ? `Sending ${i + 1} of ${files.length}…` : 'Sending…';
+        const thumb = await sealBlob(T, await shrink(files[i], 420, 0.7));
+        const full = await sealBlob(T, await msgPicBlob(files[i]));
+        await S.sendPicture({ thumb, full, text: i === 0 ? note : '' });
+      }
+    } catch (err) {
+      console.warn('Could not send picture', err);
+      btn.disabled = false; btn.textContent = 'Could not send. Try again';
+      return;
+    }
+    close();
+    render();
+  });
+}
+async function hydrateThumbs() {
+  for (const img of app.querySelectorAll('img[data-thumb]')) {
+    const id = img.dataset.thumb;
+    const m = S.messages().find((x) => x.id === id);
+    if (!m || !m.pic) continue;
+    try {
+      if (!thumbCache.has(id)) thumbCache.set(id, URL.createObjectURL(await openSealed(T, m.pic)));
+      img.src = thumbCache.get(id);
+    } catch { img.alt = 'Could not open this picture.'; }
+  }
 }
 
 /* Shout: who paid and who owes who */
@@ -1516,6 +1570,7 @@ function render() {
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
   hydrateWeather();
+  if (name === 'chat') hydrateThumbs();
   if (name === 'passports') loadPassports();
   if (name === 'money') wireMoney(app);
   if (name === 'map') wireMap(app, mapCtx());
@@ -1526,7 +1581,7 @@ function render() {
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg]');
+  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic]');
   if (!t) return;
   const act = t.dataset.act;
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
@@ -1534,6 +1589,16 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.unmsg) {
     if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to delete'; return; }
     S.removeMessage(t.dataset.unmsg); pickedMsg = null; render(); return;
+  }
+  if (t.dataset.mpic) {
+    const id = t.dataset.mpic;
+    const small = t.querySelector('img');
+    const m = S.messages().find((x) => x.id === id);
+    zoom(small.src || '', false, m ? `${m.from}, ${dayStr(m.at)} ${timeStr(m.at)}` : '');
+    const data = await S.fullPicture(id);
+    const shown = document.querySelector('.photo-zoom img');
+    if (data && shown) { try { shown.src = URL.createObjectURL(await openSealed(T, data)); } catch { /* keep the small one */ } }
+    return;
   }
   if (t.dataset.msg) { pickedMsg = pickedMsg === t.dataset.msg ? null : t.dataset.msg; render(); return; }
   if (t.dataset.unplan) {
@@ -1650,6 +1715,8 @@ app.addEventListener('change', async (e) => {
   if (e.target.dataset.pref) { S.setPushPref(e.target.dataset.pref, e.target.checked); return; }
   const pick = e.target.closest('[data-diary]');
   if (pick && pick.files.length) { const file = pick.files[0]; pick.value = ''; diaryPrompt(file); return; }
+  const mp = e.target.closest('[data-msgpic]');
+  if (mp && mp.files.length) { const files = [...mp.files].slice(0, 6); mp.value = ''; picturePrompt(files); return; }
   const input = e.target.closest('[data-add]');
   if (!input || !input.files.length) return;
   for (const f of input.files) await addPhoto(input.dataset.add, f.type === 'application/pdf' ? f : await shrink(f));

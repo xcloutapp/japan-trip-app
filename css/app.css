@@ -333,6 +333,11 @@ a.ticket-slot { color: var(--ink); }
 .bubble.mine { align-self: flex-end; background: #D7F2E6; border-radius: 18px 18px 6px 18px; }
 .chat-form { position: fixed; left: 0; right: 0; bottom: calc(66px + var(--safe-bottom)); z-index: 11; max-width: 520px; margin: 0 auto; display: flex; gap: 8px; padding: 8px 12px; background: var(--bg); border-top: 1px solid var(--line); }
 .chat-form textarea { flex: 1; font: inherit; font-size: 17px; min-height: 46px; max-height: 120px; resize: none; border: 2px solid #C9D3E6; border-radius: 23px; padding: 10px 14px; background: #FFFFFF; color: var(--ink); }
+.pic-btn { flex: none; width: 46px; min-height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 23px; background: #FFFFFF; border: 2px solid #C9D3E6; cursor: pointer; }
+.msg-pic { display: block; border: 0; padding: 0; margin: 6px 0 4px; background: none; cursor: zoom-in; }
+.msg-pic img { display: block; width: 200px; max-width: 100%; min-height: 120px; max-height: 320px; object-fit: cover; object-position: top; border-radius: 12px; background: #E9EEF6; }
+.pic-previews { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; }
+.pic-previews img { max-height: 34vh; margin: 0; flex: none; }
 .chat-form textarea:focus { outline: none; border-color: var(--green); }
 .send-btn { flex: none; min-width: 72px; min-height: 46px; border: 0; border-radius: 23px; background: var(--green); color: #FFFFFF; font-family: var(--head); font-weight: 800; font-size: 16px; }
 
@@ -478,6 +483,7 @@ a.ticket-slot { color: var(--ink); }
 .qr-card.small { padding: 10px; }
 .qr-card.small figcaption { font-size: 13px; margin-top: 6px; }
 .zoom-cap { font-family: var(--head); font-weight: 900; font-size: 24px; color: var(--ink); margin: 0; }
+.photo-zoom:not(.qr-zoom) .zoom-cap { color: #FFFFFF; font-size: 18px; margin-bottom: 8px; }
 .btn.klook { background: #FF5B00; color: #FFFFFF; }
 
 /* Money converter */

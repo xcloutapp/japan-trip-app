@@ -136,7 +136,31 @@ function hide(coll, id) {
 
 export const messages = () => live('messages');
 export const sendMessage = (text) => addTo('messages', { from: me() || 'Someone', text });
-export const removeMessage = (id) => hide('messages', id);
+// A picture message: a small locked preview goes with the message, the full locked picture is
+// kept in its own document (photoFull/m-<id>) and fetched when someone taps it.
+export const PIC_TEXT = '📷 Picture';
+export async function sendPicture({ thumb, full, text }) {
+  const id = C.newId();
+  await kvSet(`full:m-${id}`, full);
+  const row = { from: me() || 'Someone', text: text || PIC_TEXT, pic: thumb, at: Date.now() };
+  st.messages[id] = { id, ...row };
+  send(C.setFields(`photoFull/m-${id}`, { data: full }));
+  send(C.setFields(`messages/${id}`, row, true));
+  return id;
+}
+export async function fullPicture(id) {
+  const have = await kvGet(`full:m-${id}`);
+  if (have) return have;
+  if (!C.ready()) return null;
+  const d = await C.getDoc(`photoFull/m-${id}`).catch(() => null);
+  if (d && d.data) kvSet(`full:m-${id}`, d.data);
+  return d && d.data ? d.data : null;
+}
+export function removeMessage(id) {
+  const m = st.messages[id];
+  hide('messages', id);
+  if (m && m.pic) { kvSet(`full:m-${id}`, null); send(C.setFields(`photoFull/m-${id}`, { data: '' })); send(C.setFields(`messages/${id}`, { pic: '' }, true)); }
+}
 // When each person last looked at Messages, so the sender can see who has seen a message.
 export const seenAt = () => st.seen || {};
 export function markSeen(name, at) {

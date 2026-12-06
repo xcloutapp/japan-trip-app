@@ -25,6 +25,27 @@ export async function openFile(trip, src) {
   return URL.createObjectURL(new Blob([plain], { type }));
 }
 
+// Locks and opens pictures shared in Messages, with the same family file key, so the online
+// database only ever holds scrambled bytes. Locked form: base64 of (12-byte iv + AES-GCM data).
+let sealKey = null;
+const toB64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function sk(trip) {
+  if (!sealKey) sealKey = await crypto.subtle.importKey('raw', fromB64(trip.fileKey), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return sealKey;
+}
+export async function sealBlob(trip, blob) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sk(trip), await blob.arrayBuffer()));
+  const all = new Uint8Array(12 + c.length);
+  all.set(iv); all.set(c, 12);
+  return toB64(all);
+}
+export async function openSealed(trip, b64, type = 'image/jpeg') {
+  const all = fromB64(b64);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await sk(trip), all.slice(12));
+  return new Blob([plain], { type });
+}
+
 export async function unlock(rawCode, remember) {
   const code = normalise(rawCode);
   let box;

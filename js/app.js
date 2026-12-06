@@ -664,12 +664,38 @@ function tickets() {
 // Documents kept on this phone: travel insurance, Visit Japan Web codes and anything else to show someone.
 const DOCS = [
   { id: 'insurance', title: 'Travel insurance', icon: () => I.shield(30), lead: 'The policy, and who to call if something goes wrong.', fields: [['insurer', 'Insurer'], ['policy', 'Policy number'], ['phone', 'Emergency phone (24 hours)']], add: 'Add the policy (PDF or photo)' },
-  { id: 'vjw', title: 'Visit Japan Web QR codes', icon: () => I.qr(30), lead: 'Immigration and customs codes for landing at Kansai. Screenshot them from Visit Japan Web and add them here, so they open with no internet.', fields: [], add: 'Add a screenshot' },
+  { id: 'vjw', title: 'Visit Japan Web', icon: () => I.qr(30), lead: 'How to fill in the arrival form, then keep your immigration and customs QR codes here so they open with no internet.', fields: [], add: 'Add a screenshot' },
   { id: 'other', title: 'Other documents', icon: () => I.ticket(30), lead: 'Anything else you might have to show someone, like a booking email or a letter.', fields: [], add: 'Add a PDF or photo' }
 ];
 const docInfo = (id) => { try { return JSON.parse(localStorage.getItem(`doc-${id}`)) || {}; } catch { return {}; } };
 const docCount = {};
 const docSub = (d) => { const i = docInfo(d.id); const n = docCount[d.id]; const bits = []; if (i.policy) bits.push(`Policy ${i.policy}`); if (n) bits.push(`${n} file${n > 1 ? 's' : ''} on this phone`); return bits.length ? bits.join(' · ') : 'Nothing added yet'; };
+// Visit Japan Web QR codes (trip.json `vjwCodes` {name: encrypted file}). Your own big, everyone's below.
+function vjwCodes() {
+  const codes = T.vjwCodes || {};
+  const names = T.travellers.map((t) => t.name).filter((n) => codes[n]);
+  if (!names.length) return '';
+  const who = S.me();
+  const card = (n, big) => `<figure class="card qr-card${big ? '' : ' small'}"><img data-file="${codes[n]}" data-zoom data-qr data-caption="${esc(n)}: Visit Japan Web" alt="Visit Japan Web QR code for ${esc(n)}"><figcaption><b>${esc(big ? 'Show this at immigration and customs' : n)}</b>${big ? '<br>Tap the code to show it full screen. Turn your screen brightness up.' : ''}</figcaption></figure>`;
+  const missing = T.travellers.map((t) => t.name).filter((n) => !codes[n]);
+  const own = who && codes[who] ? `<div class="section"><p class="section-title">Your QR code, ${esc(who)}</p>${card(who, true)}</div>` : '';
+  return `${own}<div class="section"><p class="section-title">Everyone's QR codes</p><div class="qr-grid">${names.filter((n) => n !== who || !own).map((n) => card(n, false)).join('')}</div>
+    ${missing.length ? `<p class="sub" style="margin-top:8px">Still to come: ${esc(missing.join(', '))}.</p>` : ''}</div>`;
+}
+
+// Visit Japan Web: what to type in each box (trip.json `arrivalForm`). Tap a row to copy it.
+function arrivalFormGuide() {
+  const f = T.arrivalForm;
+  if (!f) return '';
+  const rows = (list) => `<div class="card phrase-list">${list.map((r) => `<button type="button" class="phrase" data-copy="${esc(r.value)}"><span class="grow"><span class="en">${esc(r.label)}</span>${r.hint ? `<span class="ro">${esc(r.hint)}</span>` : ''}</span><span class="mono">${esc(r.value)}</span></button>`).join('')}</div>`;
+  return `<div class="section"><p class="section-title">${esc(f.title)}</p>
+      <div class="card pad"><p>${esc(f.intro)}</p><ol class="bullets" style="margin-top:8px">${f.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
+    </div>
+    <div class="section"><p class="section-title">Address in Japan (Accommodation)</p>${rows(f.address)}</div>
+    ${(f.arrival || []).length ? `<div class="section"><p class="section-title">Your flights</p>${rows(f.arrival)}</div>` : ''}
+    <div class="section"><a class="btn ink" href="https://www.vjw.digital.go.jp/" target="_blank" rel="noopener">Open Visit Japan Web ${I.external()}</a></div>`;
+}
+
 function docPage(id) {
   const d = DOCS.find((x) => x.id === id);
   if (!d) return notFound();
@@ -677,6 +703,7 @@ function docPage(id) {
   const facts = d.fields.filter(([k]) => info[k]);
   return `<div class="screen">
     ${header(esc(d.title), esc(d.lead), 'var(--ink)')}
+    ${id === 'vjw' ? vjwCodes() + arrivalFormGuide() : ''}
     ${facts.length ? `<div class="section"><div class="stack tight">${facts.map(([k, label]) => k === 'phone'
       ? `<a class="card ref-card" href="tel:${esc(info[k].replace(/[^+0-9]/g, ''))}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to call</span></a>`
       : `<button type="button" class="card ref-card" data-copy="${esc(info[k])}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to copy</span></button>`).join('')}</div></div>` : ''}

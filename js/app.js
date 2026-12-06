@@ -1089,7 +1089,7 @@ function settings() {
 
 /* ---------- travel apps checklist ---------- */
 const APPS = [
-  { id: 'suica', name: 'Suica in Apple Wallet', who: 'all', why: 'Tap on trains and buses, and pay at 7-Eleven. In the Wallet app tap +, then Transit Card, then Suica.', search: '' },
+  { id: 'suica', name: 'Suica in Apple Wallet', who: 'all', why: 'Tap on trains and buses, and pay at 7-Eleven. It lives in Apple Wallet, not the App Store. In Wallet tap +, then Transit Card, then Suica. iPhone 8 or newer.', link: 'https://support.apple.com/en-au/HT207154', linkText: 'How to add Suica (Apple)' },
   { id: 'vjw', name: 'Visit Japan Web', who: 'parents', why: 'Immigration and customs QR codes for arriving in Japan. A parent can add the whole family.', link: 'https://www.vjw.digital.go.jp/' },
   { id: 'cathay', name: 'Cathay Pacific', who: 'all', why: 'Check in and boarding passes for our flights.', search: 'Cathay Pacific' },
   { id: 'gmaps', name: 'Google Maps', who: 'all', why: 'Best for train times and walking directions in Japan.', search: 'Google Maps' },
@@ -1118,7 +1118,7 @@ function appsScreen() {
     <div class="section"><div class="stack tight">${mine.map((a) => `<div class="card pad app-row">
       <div class="row" style="align-items:flex-start"><div class="grow"><p class="title">${esc(a.name)}</p><p class="sub">${esc(a.why)}</p></div>
       <button type="button" class="vote-btn" data-app="${a.id}|${esc(me)}" aria-pressed="${has(a, me)}">${has(a, me) ? '✓ Got it' : 'Got it?'}</button></div>
-      ${appLink(a) ? `<a class="map-btn" style="margin-top:10px" href="${appLink(a)}" target="_blank" rel="noopener">${a.link ? 'Open the website' : 'Find it in the App Store'}</a>` : ''}
+      ${appLink(a) ? `<a class="map-btn" style="margin-top:10px" href="${appLink(a)}" target="_blank" rel="noopener">${a.linkText || (a.link ? 'Open the website' : 'Find it in the App Store')}</a>` : ''}
     </div>`).join('')}</div></div>
     ${grid}
     ${syncLine()}

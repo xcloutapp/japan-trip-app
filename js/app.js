@@ -5,7 +5,7 @@ import * as S from './shared.js';
 import * as Wx from './weather.js';
 import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
-import { daysScreen, wireDays } from './days.js';
+import { daysScreen, wireDays, plansScreen } from './days.js';
 import { budgetScreen, wireBudget } from './budget.js';
 
 const app = document.getElementById('app');
@@ -98,13 +98,15 @@ function home() {
       <div class="row"><p class="t-date grow">${top}</p><a class="me-btn" href="${me ? '#/settings' : '#/me'}" aria-label="Settings">${me ? esc(me) : 'Who are you?'} ${I.gear(18)}${ready.mine.length ? '<b class="me-dot" aria-label="Not set up yet"></b>' : ''}</a></div>
       <h1>${(() => { const out = T.hotels.find((h) => h.checkOut === t); return during && tonight ? (out ? `${esc(out.city)} to ${esc(tonight.city)}` : esc(tonight.city)) : esc(T.title); })()}</h1>
     </header>
-    ${ready.mine.length || ready.others.length ? `<div class="section"><a class="list lrow ready-row" href="${ready.href}"><span class="ready-ico">!</span><span class="grow"><b>Get ready</b><small>${esc([...ready.mine, ...ready.others].join(' · '))}</small></span>${I.chevron(16)}</a></div>` : ''}
-    ${before ? `<div class="now">
-      <p class="now-k">We fly ${fmt(T.start)}</p>
-      <p class="now-t">${left}<span>${left === 1 ? 'day to go' : 'days to go'}</span></p>
+    <div class="t-photo"><img src="${heroPhoto(t, during, tonight)}" alt=""></div>
+    ${newMessages(n)}
+    ${before ? (() => { const go = leaveAt(); const close = go - Date.now() <= 2 * 86400000; return `<a class="now" href="#/days/${T.start}">
+      <p class="now-k">We fly ${fmt(T.start)}${close ? ` · leave home ${showClock(leaveMins())}` : ''}</p>
+      ${close ? `<p class="now-t clock" data-countdown="${go}">${countdown(go)}</p>` : `<p class="now-t">${left}<span>${left === 1 ? 'day to go' : 'days to go'}</span></p>`}
       <p class="now-s">${(() => { const f = T.journeys.find((j) => j.date === T.start); return f ? esc(f.title) + ' · ' + esc(f.sub) : ''; })()}</p>
-    </div>
-    ${todo.length && isGrownUp() ? `<div class="section"><p class="h2">Still to book <span class="fam-n">${todo.length}</span></p><div class="list">${todo.map((b) => `<a class="lrow" href="#/journey/${b.journey.id}"><span class="lt">${dayNum(b.journey.date)}<i>Dec</i></span><span class="grow"><b>${esc(b.label)}</b><small>${esc(b.site || '')}</small></span><span class="flag red">Book</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
+      <p class="now-go">See the whole trip ${I.chevron(14)}</p>
+    </a>`; })() : ''}
+    ${before ? `${todo.length && isGrownUp() ? `<div class="section"><p class="h2">Still to book <span class="fam-n">${todo.length}</span></p><div class="list">${todo.map((b) => `<a class="lrow" href="#/journey/${b.journey.id}"><span class="lt">${dayNum(b.journey.date)}<i>Dec</i></span><span class="grow"><b>${esc(b.label)}</b><small>${esc(b.site || '')}</small></span><span class="flag red">Book</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
     <div class="section"><p class="h2">First day · ${fmt(T.start)}</p><div class="list">${itemsFor(T.start).sort((a, b) => a.mins - b.mins).map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${x.mins < 0 ? 'Later' : showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
     ${during && !lobby && nextUp ? `<a class="now" href="${nextUp.href}">
       <p class="now-k">Next</p>
@@ -118,7 +120,7 @@ function home() {
     </a>` : ''}
     ${k ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
     ${items.length || allDay.length ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
-    ${msg ? `<div class="section"><p class="h2">Family${n ? ` <span class="fam-n">${n}</span>` : ''}</p><a class="list lrow msg" href="#/chat"><span class="grow"><b>${esc(msg.from)}</b><small>${esc(msg.text)}</small></span>${I.chevron(16)}</a></div>` : ''}
+    ${msg && !n ? `<div class="section"><p class="h2">Family</p><a class="list lrow msg" href="#/chat"><span class="grow"><b>${esc(msg.from)}</b><small>${esc(msg.text)}</small></span>${I.chevron(16)}</a></div>` : ''}
     <div class="section"><div class="quick">
       <a href="#/money"><span>¥</span>Money</a>
       <a href="#/phrases"><span lang="ja">あ</span>Phrases</a>
@@ -149,6 +151,30 @@ function readyGaps() {
     if (behind.length) others.push(`${behind.length > 2 ? `${behind.length} others` : behind.join(' and ')} still need apps`);
   }
   return { mine, others, href: '#/apps' };
+}
+
+// The photo at the top of Today: where we sleep tonight, or Mt Fuji before and after the trip.
+const heroPhoto = (t, during, tonight) => (during && tonight && tonight.img) || 'img/places/p-kawaguchiko.jpg';
+
+// When we leave home on the first day (the first thing on the plan), as a time on this phone.
+const leaveMins = () => Math.max(0, Math.min(...itemsFor(T.start).map((x) => x.mins).filter((m) => m >= 0), 6 * 60));
+const leaveAt = () => parse(T.start).getTime() + leaveMins() * 60000;
+function countdown(at) {
+  const ms = Math.max(0, at - Date.now());
+  const sec = Math.floor(ms / 1000);
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+  const pad = (v) => String(v).padStart(2, '0');
+  return ms ? `${d ? `${d}<i>d</i> ` : ''}${d ? pad(h) : h}<i>h</i> ${pad(m)}<i>m</i> ${pad(x)}<i>s</i>` : 'Time to go!';
+}
+setInterval(() => { document.querySelectorAll('[data-countdown]').forEach((el) => { el.innerHTML = countdown(Number(el.dataset.countdown)); }); }, 1000);
+
+// Unread family messages, right at the top of Today. Tap one to open Messages.
+function newMessages(n) {
+  if (!n) return '';
+  const me = S.me();
+  const s = seen();
+  const list = S.messages().filter((m) => m.from !== me && m.at > s).slice(-3);
+  return `<div class="section"><p class="h2">New messages <span class="fam-n">${n}</span></p><div class="list">${list.map((m) => `<a class="lrow msg" href="#/chat"><span class="grow"><b style="color:${nameColour(m.from)}">${esc(m.from)}</b><small>${esc(m.text.length > 120 ? `${m.text.slice(0, 118)}…` : m.text)}</small></span><span class="flag">${timeStr(m.at)}</span></a>`).join('')}${n > 3 ? `<a class="lrow" href="#/chat"><span class="grow"><b>${n - 3} more</b></span>${I.chevron(16)}</a>` : ''}</div></div>`;
 }
 
 const isGrownUp = () => !!S.parent() || (T.parents || []).includes(S.me());
@@ -618,8 +644,12 @@ function tickets() {
   const todo = toBook();
   const nights = T.hotels.reduce((n, h) => n + daysBetween(h.checkIn, h.checkOut), 0);
   return `<div class="screen">
-    ${header('Tickets', 'Booking numbers, tickets and what is still to book', '#FFC93C', true)}
+    ${header('Tickets and documents', 'Everything you might need to show someone', '#FFC93C', true)}
     ${myTicketCard(today())}
+    <div class="section"><p class="section-title">Documents</p><div class="list">
+      <a class="lrow" href="#/passports"><span class="lthumb doc-ic">${I.passport(30)}</span><span class="grow"><b>Passports</b><small>Locked. Only parents can see everyone's.</small></span>${I.chevron(16)}</a>
+      ${DOCS.map((d) => `<a class="lrow" href="#/doc/${d.id}"><span class="lthumb doc-ic">${d.icon()}</span><span class="grow"><b>${esc(d.title)}</b><small>${esc(docSub(d))}</small></span>${I.chevron(16)}</a>`).join('')}
+    </div></div>
     <div class="section"><p class="section-title">Our tickets</p><div class="stack">
       ${T.tickets.map((k) => `<a class="card tk card-link" href="#/ticket/${k.id}">${I.kindTile(k.kind, 56)}<div class="grow"><p class="eyebrow">${fmt(k.date)}</p><p class="title" style="margin-top:2px">${esc(k.title)}</p>${k.refs && k.refs[0] ? `<p class="ref-line">${esc(k.refs[0].value)}</p>` : `<p class="sub">${esc(k.detail)}</p>`}${k.print ? `<span class="print-flag">${I.printer()} Print before we go</span>` : ''}</div>${I.chevron()}</a>`).join('')}
       <a class="card tk card-link" href="#/hotels" style="align-items:center">${I.hotel(48)}<span class="grow"><span class="title" style="display:block">All ${T.hotels.length} hotels</span><span class="sub" style="display:block">${nights} nights for all 8, booked on Booking.com.</span></span>${I.chevron()}</a>
@@ -627,7 +657,38 @@ function tickets() {
     ${todo.length && isGrownUp() ? `<div class="section"><p class="section-title">Still to book (${todo.length}, parents)</p><div class="stack">
       ${todo.map((b) => `<a class="card card-link" href="#/journey/${b.journey.id}">${I.kindTile(b.journey.kind, 56)}<span class="grow"><span class="eyebrow" style="display:block">${fmt(b.journey.date)}</span><span class="title" style="display:block;font-size:17px;margin-top:2px">${esc(b.label)}</span></span><span class="status st-book">Book now</span></a>`).join('')}
     </div></div>` : ''}
-    <div class="section"><a class="card card-link" href="#/passports">${I.passport(36)}<span class="grow"><span class="title" style="display:block">Passports</span><span class="sub" style="display:block">Locked. Only parents can see everyone's.</span></span>${I.chevron()}</a></div>
+    <div class="end-space"></div>
+  </div>`;
+}
+
+// Documents kept on this phone: travel insurance, Visit Japan Web codes and anything else to show someone.
+const DOCS = [
+  { id: 'insurance', title: 'Travel insurance', icon: () => I.shield(30), lead: 'The policy, and who to call if something goes wrong.', fields: [['insurer', 'Insurer'], ['policy', 'Policy number'], ['phone', 'Emergency phone (24 hours)']], add: 'Add the policy (PDF or photo)' },
+  { id: 'vjw', title: 'Visit Japan Web QR codes', icon: () => I.qr(30), lead: 'Immigration and customs codes for landing at Kansai. Screenshot them from Visit Japan Web and add them here, so they open with no internet.', fields: [], add: 'Add a screenshot' },
+  { id: 'other', title: 'Other documents', icon: () => I.ticket(30), lead: 'Anything else you might have to show someone, like a booking email or a letter.', fields: [], add: 'Add a PDF or photo' }
+];
+const docInfo = (id) => { try { return JSON.parse(localStorage.getItem(`doc-${id}`)) || {}; } catch { return {}; } };
+const docCount = {};
+const docSub = (d) => { const i = docInfo(d.id); const n = docCount[d.id]; const bits = []; if (i.policy) bits.push(`Policy ${i.policy}`); if (n) bits.push(`${n} file${n > 1 ? 's' : ''} on this phone`); return bits.length ? bits.join(' · ') : 'Nothing added yet'; };
+function docPage(id) {
+  const d = DOCS.find((x) => x.id === id);
+  if (!d) return notFound();
+  const info = docInfo(id);
+  const facts = d.fields.filter(([k]) => info[k]);
+  return `<div class="screen">
+    ${header(esc(d.title), esc(d.lead), 'var(--ink)')}
+    ${facts.length ? `<div class="section"><div class="stack tight">${facts.map(([k, label]) => k === 'phone'
+      ? `<a class="card ref-card" href="tel:${esc(info[k].replace(/[^+0-9]/g, ''))}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to call</span></a>`
+      : `<button type="button" class="card ref-card" data-copy="${esc(info[k])}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to copy</span></button>`).join('')}</div></div>` : ''}
+    <div class="section"><p class="section-title">On this phone</p>
+      <div class="local-photos" data-photos="doc-${id}"></div>
+      <label class="btn ink add-photo">${esc(d.add)}<input type="file" accept="image/*,application/pdf" data-add="doc-${id}" multiple hidden></label>
+      <p class="sub" style="margin-top:8px">Saved on this phone only, so it opens with no internet. When someone emails it to you, save the attachment to Files, then add it here.</p>
+    </div>
+    ${d.fields.length ? `<div class="section"><p class="section-title">Details</p><form class="card pad stack tight" id="docform" data-doc="${id}">
+      ${d.fields.map(([k, label]) => `<label class="field"><span>${esc(label)}</span><input name="${k}" value="${esc(info[k] || '')}" autocomplete="off"${k === 'phone' ? ' inputmode="tel"' : ''}></label>`).join('')}
+      <button class="btn ink" type="submit">Save</button>
+    </form></div>` : ''}
     <div class="end-space"></div>
   </div>`;
 }
@@ -681,7 +742,14 @@ async function hydrate() {
   }
   for (const box of app.querySelectorAll('[data-photos]')) {
     const list = await photosFor(box.dataset.photos).catch(() => []);
-    box.innerHTML = list.map((p) => `<figure class="local-photo"><img src="${URL.createObjectURL(p.blob)}" alt="Saved photo" data-zoom><button type="button" data-remove="${p.id}" aria-label="Remove photo">Remove</button></figure>`).join('');
+    box.innerHTML = list.map((p) => p.blob.type === 'application/pdf'
+      ? `<figure class="local-photo local-pdf"><a href="${URL.createObjectURL(p.blob)}" target="_blank" rel="noopener">${I.external(18)} Open ${esc(p.blob.name || 'the PDF')}</a><button type="button" data-remove="${p.id}" aria-label="Remove file">Remove</button></figure>`
+      : `<figure class="local-photo"><img src="${URL.createObjectURL(p.blob)}" alt="Saved photo" data-zoom><button type="button" data-remove="${p.id}" aria-label="Remove photo">Remove</button></figure>`).join('');
+  }
+  if (location.hash === '#/tickets') {
+    let changed = false;
+    for (const d of DOCS) { const n = (await photosFor(`doc-${d.id}`).catch(() => [])).length; if (docCount[d.id] !== n) { docCount[d.id] = n; changed = true; } }
+    if (changed) app.querySelectorAll('.lrow[href^="#/doc/"]').forEach((a) => { const d = DOCS.find((x) => a.getAttribute('href').endsWith(x.id)); a.querySelector('small').textContent = docSub(d); });
   }
 }
 
@@ -1071,7 +1139,7 @@ function settings() {
     </div>
     <div class="section"><p class="section-title">Family</p><div class="stack tight">
       <a class="card card-link" href="#/mornings">${I.clock(36)}<span class="grow"><span class="title" style="display:block">Morning plans</span><span class="sub" style="display:block">Wake-up, bags and lobby times for each big morning</span></span>${I.chevron()}</a>
-      <a class="card card-link" href="#/apps">${I.phone(36)}<span class="grow"><span class="title" style="display:block">Travel apps</span><span class="sub" style="display:block">The apps we need, and who has them</span></span>${I.chevron()}</a>
+      ${(() => { const g = readyGaps(); const gaps = [...g.mine, ...g.others]; return `<a class="card card-link" href="#/apps">${I.phone(36)}<span class="grow"><span class="title" style="display:block">Get ready${g.mine.length ? ' <b class="dot-inline" aria-label="Not set up yet"></b>' : ''}</span><span class="sub" style="display:block">${gaps.length ? esc(gaps.join(' · ')) : 'Apps and reminders are all set'}</span></span>${I.chevron()}</a>`; })()}
       <a class="card card-link" href="#/passports">${I.passport(36)}<span class="grow"><span class="title" style="display:block">Passports</span><span class="sub" style="display:block">Locked. Only parents can see everyone's.</span></span>${I.chevron()}</a>
       ${isGrownUp() ? `<a class="card card-link" href="#/budget">${I.coins(36)}<span class="grow"><span class="title" style="display:block">Trip money</span><span class="sub" style="display:block">Parents only: spent, to pay, who owes who</span></span>${I.chevron()}</a>` : ''}
     </div></div>
@@ -1099,6 +1167,17 @@ const APPS = [
   { id: 'klook', name: 'Klook', who: 'parents', why: 'Where our Universal and Disney tickets were bought.', search: 'Klook' },
   { id: 'smartex', name: 'SmartEX', who: 'parents', why: 'Our bullet train bookings and seats.', search: 'SmartEX' }
 ];
+// Notifications, as the first thing on the Get ready list.
+function notifyRow() {
+  const on = pushOn();
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let why = 'A buzz 10 minutes before each morning plan time, and when someone sends a message.';
+  let btn = `<button type="button" class="vote-btn" data-act="push-on">Turn on</button>`;
+  if (on) btn = '<span class="vote-btn" aria-pressed="true">✓ On</span>';
+  else if (!pushSupported()) { why = apple && !standalone() ? 'Open the app from its Home Screen icon first, then come back here to turn them on.' : 'This phone or browser can not get notifications from the app.'; btn = ''; }
+  else if (Notification.permission === 'denied') { why = 'They are blocked. On iPhone open Settings, then Notifications, then Japan 2026, and switch on Allow Notifications.'; btn = ''; }
+  return `<div class="card pad app-row"><div class="row" style="align-items:flex-start"><div class="grow"><p class="title">Notifications</p><p class="sub">${why}</p></div>${btn}</div></div>`;
+}
 const appLink = (a) => a.link || (a.search ? `https://apps.apple.com/au/search?term=${encodeURIComponent(a.search)}` : '');
 function appsScreen() {
   const me = S.me();
@@ -1114,8 +1193,7 @@ function appsScreen() {
     <p class="sub" style="margin-top:8px">Tap a box to tick it for someone. A dot means they don't need it.</p></div>` : '';
   return `<div class="screen">
     ${header('Get ready', 'Install these before we fly, then tick them off.', 'var(--ink)')}
-    ${pushOn() ? '' : `<div class="section" style="padding-bottom:0">${remindCard().replace('class="note', 'class="note flush')}</div>`}
-    <div class="section"><div class="stack tight">${mine.map((a) => `<div class="card pad app-row">
+    <div class="section"><div class="stack tight">${notifyRow()}${mine.map((a) => `<div class="card pad app-row">
       <div class="row" style="align-items:flex-start"><div class="grow"><p class="title">${esc(a.name)}</p><p class="sub">${esc(a.why)}</p></div>
       <button type="button" class="vote-btn" data-app="${a.id}|${esc(me)}" aria-pressed="${has(a, me)}">${has(a, me) ? '✓ Got it' : 'Got it?'}</button></div>
       ${appLink(a) ? `<a class="map-btn" style="margin-top:10px" href="${appLink(a)}" target="_blank" rel="noopener">${a.linkText || (a.link ? 'Open the website' : 'Find it in the App Store')}</a>` : ''}
@@ -1322,7 +1400,7 @@ async function turnOnPush(btn) {
 // Under the Messages tab: the other things the family shares, one tap away.
 function familyStrip(on) {
   const items = [['chat', 'Chat', I.chat(26), '#D7F2E6'], ['days', 'Day plans', I.tripMap(26), '#D6F1F8'], ['shout', 'Shout', I.coins(26), '#FFF3C4'], ['diary', 'Photos', I.photoBook(26), '#FFD6E4'], ['dinner', 'Dinner', '<span class="big-emoji" style="font-size:22px">🍜</span>', '#FFE0DB']];
-  return `<nav class="seg" aria-label="Family">${items.map(([id, label]) => `<a href="#/${id}"${id === on ? ' aria-current="page"' : ''}>${id === 'days' ? 'Plans' : label}</a>`).join('')}</nav>`;
+  return `<nav class="seg" aria-label="Family">${items.map(([id, label]) => `<a href="#/${id === 'days' ? 'plans' : id}"${(id === 'days' ? 'plans' : id) === on ? ' aria-current="page"' : ''}>${id === 'days' ? 'Plans' : label}</a>`).join('')}</nav>`;
 }
 
 /* ---------- lock screen ---------- */
@@ -1356,7 +1434,7 @@ function lockScreen(error) {
 const TABS = [
   { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money', 'budget'] },
   { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
-  { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'shout', 'shoutadd', 'diary', 'dinner'] },
+  { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'plans', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
@@ -1369,16 +1447,35 @@ const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
 const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today });
 const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
+// Screens visited in this session, so Back returns to where you actually came from.
+const trail = [];
+const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', journey: 'Journey', apps: 'Get ready', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
+function track() {
+  const h = location.hash || '#/home';
+  if (['#/home', '#/days', '#/chat', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
+  if (trail[trail.length - 2] === h) trail.pop();
+  else if (trail[trail.length - 1] !== h) trail.push(h);
+  if (trail.length > 30) trail.shift();
+}
+// Back goes to the last screen of a different kind, so stepping through days or journeys doesn't trap you.
+function backFor(name, arg) {
+  const prev = [...trail.slice(0, -1)].reverse().find((h) => h.split('/')[1] !== name);
+  if (prev) return [prev, LABELS[prev.split('/')[1]] || 'Back'];
+  if (name === 'days') return [null];
+  return name === 'budget' && arg ? ['#/budget', 'Trip money'] : BACK[name] || ['#/home', 'Today'];
+}
+
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
+    plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
-  const [backTo, backLabel] = name === 'budget' && arg ? ['#/budget', 'Trip money'] : BACK[name] || ['#/home', 'Today'];
-  const fab = name === 'home' || name === 'days' || name === 'chat' || name === 'tickets' ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
+  const [backTo, backLabel] = backFor(name, arg);
+  const fab = ['home', 'chat', 'shout', 'diary', 'dinner', 'plans', 'tickets'].includes(name) || !backTo ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
   app.innerHTML = fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
@@ -1483,6 +1580,12 @@ app.addEventListener('submit', async (e) => {
     if (!what) return;
     S.addPlan({ date: f.dataset.date, what, time: String(fd.get('time') || '').trim(), note: String(fd.get('note') || '').trim() });
     render();
+  } else if (f.id === 'docform') {
+    const d = DOCS.find((x) => x.id === f.dataset.doc);
+    const data = Object.fromEntries(d.fields.map(([k]) => [k, String(new FormData(f).get(k) || '').trim()]));
+    try { localStorage.setItem(`doc-${d.id}`, JSON.stringify(data)); } catch { /* ignore */ }
+    render();
+    flash(null, 'Saved');
   } else if (f.id === 'chatform') {
     const text = f.text.value.trim();
     if (!text) return;
@@ -1513,7 +1616,7 @@ app.addEventListener('change', async (e) => {
   if (pick && pick.files.length) { const file = pick.files[0]; pick.value = ''; diaryPrompt(file); return; }
   const input = e.target.closest('[data-add]');
   if (!input || !input.files.length) return;
-  for (const f of input.files) await addPhoto(input.dataset.add, await shrink(f));
+  for (const f of input.files) await addPhoto(input.dataset.add, f.type === 'application/pdf' ? f : await shrink(f));
   input.value = '';
   hydrate();
 });
@@ -1542,7 +1645,8 @@ async function start() {
   if (!started) {
     S.onChange(redraw);
     await S.start(T);
-    window.addEventListener('hashchange', () => { editing = null; render(); window.scrollTo(0, 0); S.sync(); });
+    track();
+    window.addEventListener('hashchange', () => { editing = null; track(); render(); window.scrollTo(0, 0); S.sync(); });
     started = true;
   }
   render();
@@ -1597,3 +1701,7 @@ app.addEventListener('touchend', (e) => {
   const link = app.querySelector(`.jnav[data-swipe="${dx < 0 ? 'next' : 'prev'}"]`);
   if (link) { location.hash = link.getAttribute('href'); window.scrollTo(0, 0); }
 }, { passive: true });
+app.addEventListener('click', (e) => {
+  const a = e.target.closest('.back-fab');
+  if (a && trail.length > 1 && trail[trail.length - 2] === a.getAttribute('href')) { e.preventDefault(); history.back(); }
+});

@@ -743,3 +743,27 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .fam-tiles a { background: #FFFFFF !important; color: var(--ink) !important; }
 .date-block { background: #EFEDE8 !important; color: var(--ink) !important; border-radius: 10px !important; }
 .place .row .title { color: var(--ink) !important; font-weight: 650 !important; font-size: 17px !important; }
+
+/* 6 Dec: photo back on Today, live countdown, new messages, documents */
+.t-photo { margin: 8px 16px 0; border-radius: 14px; overflow: hidden; background: #DDE6EE; }
+.t-photo img { display: block; width: 100%; aspect-ratio: 542 / 138; object-fit: cover; object-position: center top; }
+.now-go { display: flex; align-items: center; gap: 2px; margin-top: 10px; font-size: 14.5px; font-weight: 600; color: #FFFFFF; opacity: .9; }
+.now-go svg { color: #FFFFFF; }
+.now-t.clock { font-size: 40px; white-space: nowrap; }
+.now-t.clock i { font-style: normal; font-size: 20px; font-weight: 600; opacity: .7; margin: 0 2px 0 1px; }
+.dot-inline { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--red); vertical-align: 3px; margin-left: 4px; }
+.doc-ic { background: #EFEDE8; width: 44px !important; height: 44px !important; }
+.jrow .doc-ic, .list .doc-ic { width: 44px !important; height: 44px !important; }
+.local-pdf { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #FFFFFF; border-radius: 12px; padding: 12px 14px; }
+.local-pdf a { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.local-pdf img { display: none; }
+.field { display: block; } .field span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+.field input { width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FFFFFF; }
+.night { position: relative; border-width: 1px; border-radius: 10px; font-weight: 500; }
+.night b { font-family: inherit; font-weight: 700; }
+.night.on { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+.night.on b { color: #FFFFFF; }
+.field span { text-transform: none !important; letter-spacing: 0 !important; font-weight: 500 !important; font-size: 14px !important; color: var(--muted) !important; }
+.local-pdf { grid-column: 1 / -1; width: 100%; }
+.local-pdf a { flex: 1; min-width: 0; white-space: nowrap; }
+.local-pdf a svg { flex: none; }

@@ -693,6 +693,8 @@ function arrivalFormGuide() {
     </div>
     <div class="section"><p class="section-title">Address in Japan (Accommodation)</p>${rows(f.address)}</div>
     ${(f.arrival || []).length ? `<div class="section"><p class="section-title">Your flights</p>${rows(f.arrival)}</div>` : ''}
+    ${f.family ? `<div class="section"><p class="section-title">${esc(f.family.title)}</p><div class="card pad" style="margin-bottom:10px"><p>${esc(f.family.intro)}</p></div>${rows(f.family.rows)}</div>` : ''}
+    ${f.after ? `<div class="section"><div class="note note-yellow">${I.qr(36)}<div><p class="title">Then send your QR code</p><p>${esc(f.after)}</p></div></div></div>` : ''}
     <div class="section"><a class="btn ink" href="https://www.vjw.digital.go.jp/" target="_blank" rel="noopener">Open Visit Japan Web ${I.external()}</a></div>`;
 }
 

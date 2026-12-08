@@ -1911,3 +1911,15 @@ app.addEventListener('click', (e) => {
   const a = e.target.closest('.back-fab');
   if (a && trail.length > 1 && trail[trail.length - 2] === a.getAttribute('href')) { e.preventDefault(); history.back(); }
 });
+
+// A strip behind the phone's clock once you've scrolled, so the sticky rows (chat chips etc.) don't sit under it.
+(() => {
+  const cover = document.createElement('div');
+  cover.className = 'status-cover';
+  cover.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cover);
+  const onScroll = () => document.body.classList.toggle('scrolled', window.scrollY > 8);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('hashchange', () => setTimeout(onScroll, 0));
+  onScroll();
+})();

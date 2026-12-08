@@ -2,7 +2,7 @@
 // Shares the trip data in ../data with the main app. Do not run tools/release.mjs on it.
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202611290410';
+const VERSION = '202612081945';
 const CACHE = `japan-classic-${VERSION}`;
 const FILES = [
   "./",

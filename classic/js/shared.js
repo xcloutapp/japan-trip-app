@@ -134,7 +134,7 @@ function hide(coll, id) {
   send(C.setFields(`${coll}/${id}`, { deleted: true }, true));
 }
 
-export const messages = () => live('messages');
+export const messages = () => live('messages').filter((m) => !m.chat); // private chats are only in the new app
 export const sendMessage = (text) => addTo('messages', { from: me() || 'Someone', text });
 
 export const shouts = () => live('shouts');

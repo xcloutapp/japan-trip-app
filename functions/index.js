@@ -1,6 +1,7 @@
 // Sends the family's phone notifications (runs on Google's servers in Tokyo):
 //  - each morning plan time, 10 minutes before (for example "5:50am: Backpacks packed")
 //  - new family messages, to everyone except the person who wrote it
+//  - new private chat messages, only to the other people in that chat
 // Phones sign up for notifications in the app; their sign-ups are saved under trips/<trip>/push.
 // The morning plan comes from trips/<trip>/state/schedule, with any parent changes from state/times.
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -34,12 +35,13 @@ function toMs(date, time, offset) {
   return Date.UTC(y, mo - 1, d, h, Number(t[2])) - offset * 3600 * 1000;
 }
 
-async function sendAll(trip, note, skipWho, kind) {
+async function sendAll(trip, note, skipWho, kind, onlyWho) {
   const subs = await trip.collection('push').get();
   const body = JSON.stringify(note);
   await Promise.all(subs.docs.map(async (doc) => {
     const p = doc.data();
     if (skipWho && p.who === skipWho) return;
+    if (onlyWho && !onlyWho.includes(p.who)) return; // a private chat: only the people in it
     if (kind && p[kind] === false) return; // this phone switched that kind of alert off
     try {
       await webpush.sendNotification(JSON.parse(p.sub), body, { TTL: 900, urgency: 'high' });
@@ -84,6 +86,12 @@ exports.newMessage = onDocumentCreated('trips/{trip}/messages/{id}', async (even
   if (!m || !m.text) return;
   await setup();
   const trip = db.collection('trips').doc(event.params.trip);
-  const text = m.text.length > 140 ? `${m.text.slice(0, 137)}…` : m.text;
-  await sendAll(trip, { title: `${m.from || 'Family'} says`, body: text, url: '#/chat', tag: 'chat' }, m.from, 'chat');
+  const cut = (x) => (x.length > 140 ? `${x.slice(0, 137)}…` : x);
+  if (Array.isArray(m.to) && m.to.length && m.chat) {
+    // A private chat: the words are in "body", and only the people in the chat get the alert.
+    const title = m.group ? `${m.from || 'Someone'} in ${m.group}` : `${m.from || 'Someone'} (private)`;
+    await sendAll(trip, { title, body: cut(String(m.body || m.text)), url: `#/chat/${m.chat}`, tag: `chat-${m.chat}` }, m.from, 'chat', m.to);
+    return;
+  }
+  await sendAll(trip, { title: `${m.from || 'Family'} says`, body: cut(m.text), url: '#/chat', tag: 'chat' }, m.from, 'chat');
 });

@@ -134,15 +134,30 @@ function hide(coll, id) {
   send(C.setFields(`${coll}/${id}`, { deleted: true }, true));
 }
 
-export const messages = () => live('messages');
-export const sendMessage = (text) => addTo('messages', { from: me() || 'Someone', text });
+// Messages go to the whole family, or to a private chat between some of us. A private message
+// keeps its words in "body" and only says "Private message" in "text", so older copies of the
+// app (and the notification sender before it was updated) never show the words to anyone else.
+// chat: { key, to: [names, sender included], name } where key is like "p0-5" (places in the traveller list).
+export const LOCK_TEXT = '🔒 Private message';
+const allMessages = () => live('messages');
+export const myMessage = (id) => { const m = st.messages[id]; return m && !m.deleted ? m : null; };
+export const messages = (key) => allMessages().filter((m) => (key ? m.chat === key : !m.chat));
+// Every chat this person is in (private ones only), newest first: [{ key, last }]
+export function myChats(name) {
+  const by = {};
+  allMessages().forEach((m) => { if (m.chat && (m.to || []).includes(name)) by[m.chat] = m; });
+  return Object.entries(by).map(([key, last]) => ({ key, last })).sort((a, b) => b.last.at - a.last.at);
+}
+const privateRow = (chat, body) => ({ to: chat.to, chat: chat.key, ...(chat.name ? { group: chat.name } : {}), text: LOCK_TEXT, body });
+export const sendMessage = (text, chat) => addTo('messages', chat ? { from: me() || 'Someone', ...privateRow(chat, text) } : { from: me() || 'Someone', text });
 // A picture message: a small locked preview goes with the message, the full locked picture is
 // kept in its own document (photoFull/m-<id>) and fetched when someone taps it.
 export const PIC_TEXT = '📷 Picture';
-export async function sendPicture({ thumb, full, text }) {
+export async function sendPicture({ thumb, full, text, chat }) {
   const id = C.newId();
   await kvSet(`full:m-${id}`, full);
-  const row = { from: me() || 'Someone', text: text || PIC_TEXT, pic: thumb, at: Date.now() };
+  const words = text || PIC_TEXT;
+  const row = { from: me() || 'Someone', ...(chat ? privateRow(chat, words) : { text: words }), pic: thumb, at: Date.now() };
   st.messages[id] = { id, ...row };
   send(C.setFields(`photoFull/m-${id}`, { data: full }));
   send(C.setFields(`messages/${id}`, row, true));
@@ -162,11 +177,14 @@ export function removeMessage(id) {
   if (m && m.pic) { kvSet(`full:m-${id}`, null); send(C.setFields(`photoFull/m-${id}`, { data: '' })); send(C.setFields(`messages/${id}`, { pic: '' }, true)); }
 }
 // When each person last looked at Messages, so the sender can see who has seen a message.
+// The family chat uses the person's name; a private chat uses "name@key".
 export const seenAt = () => st.seen || {};
-export function markSeen(name, at) {
-  if (!name || !at || (seenAt()[name] || 0) >= at) return;
-  st.seen = { ...seenAt(), [name]: at };
-  send(C.setFields('state/seen', { [name]: at }));
+export const seenField = (name, key) => (key ? `${name}@${key}` : name);
+export function markSeen(name, at, key) {
+  const f = seenField(name, key);
+  if (!name || !at || (seenAt()[f] || 0) >= at) return;
+  st.seen = { ...seenAt(), [f]: at };
+  send(C.setFields('state/seen', { [f]: at }));
 }
 
 export const shouts = () => live('shouts');

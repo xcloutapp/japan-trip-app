@@ -168,13 +168,14 @@ function countdown(at) {
 }
 setInterval(() => { document.querySelectorAll('[data-countdown]').forEach((el) => { el.innerHTML = countdown(Number(el.dataset.countdown)); }); }, 1000);
 
-// Unread family messages, right at the top of Today. Tap one to open Messages.
+// Unread messages (family and your private chats), right at the top of Today. Tap one to open its chat.
 function newMessages(n) {
   if (!n) return '';
   const me = S.me();
-  const s = seen();
-  const list = S.messages().filter((m) => m.from !== me && m.at > s).slice(-3);
-  return `<div class="section"><p class="h2">New messages <span class="fam-n">${n}</span></p><div class="list">${list.map((m) => `<a class="lrow msg" href="#/chat"><span class="grow"><b style="color:${nameColour(m.from)}">${esc(m.from)}</b><small>${esc(m.text.length > 120 ? `${m.text.slice(0, 118)}…` : m.text)}</small></span><span class="flag">${timeStr(m.at)}</span></a>`).join('')}${n > 3 ? `<a class="lrow" href="#/chat"><span class="grow"><b>${n - 3} more</b></span>${I.chevron(16)}</a>` : ''}</div></div>`;
+  const keys = [null, ...myChats().map((c) => c.key)];
+  const list = keys.flatMap((k) => S.messages(k).filter((m) => m.from !== me && m.at > seen(k))).sort((a, b) => a.at - b.at).slice(-3);
+  const cut = (x) => (x.length > 120 ? `${x.slice(0, 118)}…` : x);
+  return `<div class="section"><p class="h2">New messages <span class="fam-n">${n}</span></p><div class="list">${list.map((m) => `<a class="lrow msg" href="#/chat${m.chat ? `/${m.chat}` : ''}"><span class="grow"><b style="color:${nameColour(m.from)}">${m.chat ? '🔒 ' : ''}${esc(m.from)}${m.chat && chatPeople(m.chat).length > 2 ? ` in ${esc(chatName(m.chat))}` : ''}</b><small>${esc(cut(textOf(m)))}</small></span><span class="flag">${timeStr(m.at)}</span></a>`).join('')}${n > 3 ? `<a class="lrow" href="#/chat"><span class="grow"><b>${n - 3} more</b></span>${I.chevron(16)}</a>` : ''}</div></div>`;
 }
 
 const isGrownUp = () => !!S.parent() || (T.parents || []).includes(S.me());
@@ -940,24 +941,56 @@ function whoGate(title, color) {
 }
 const meScreen = () => whoGate('Who are you?', 'var(--ink)');
 
-/* messages */
-const seen = () => { try { return Number(localStorage.getItem('seen')) || 0; } catch { return 0; } };
-const unread = () => { const me = S.me(); const s = seen(); return S.messages().filter((m) => m.from !== me && m.at > s).length; };
+/* messages: the whole family, or a private chat between some of us */
+// A private chat is named by who is in it: "p" + their places in the traveller list, like "p0-5".
+const chatKey = (names) => `p${[...new Set(names)].map((n) => NAMES().indexOf(n)).filter((i) => i >= 0).sort((a, b) => a - b).join('-')}`;
+const chatPeople = (key) => (/^p\d+(-\d+)*$/.test(key || '') ? key.slice(1).split('-').map((i) => NAMES()[Number(i)]).filter(Boolean) : []);
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+const chatNames = new Map(); // names given to new groups that have no messages yet (this phone only)
+function chatName(key) {
+  const named = [...S.messages(key)].reverse().find((m) => m.group);
+  if (named) return named.group;
+  if (chatNames.get(key)) return chatNames.get(key);
+  return andList(chatPeople(key).filter((n) => n !== S.me()));
+}
+const textOf = (m) => (m.chat ? (m.body ?? '') : m.text);
+const seenStore = (key) => (key ? `seen@${key}` : 'seen');
+const seen = (key) => { try { return Number(localStorage.getItem(seenStore(key))) || 0; } catch { return 0; } };
+const unreadIn = (key) => { const me = S.me(); const s = seen(key); return S.messages(key).filter((m) => m.from !== me && m.at > s).length; };
+const myChats = () => (S.me() ? S.myChats(S.me()) : []);
+const unread = () => unreadIn(null) + myChats().reduce((n, c) => n + unreadIn(c.key), 0);
 let pickedMsg = null; // the message tapped to show delete and who has seen it
-const seenBy = (m) => { const at = S.seenAt(); return NAMES().filter((n) => n !== m.from && (at[n] || 0) >= m.at); };
+let picking = null; // names ticked on the New chat screen
+const seenBy = (m) => { const at = S.seenAt(); const who = m.chat ? chatPeople(m.chat) : NAMES(); return who.filter((n) => n !== m.from && (at[S.seenField(n, m.chat)] || 0) >= m.at); };
 function seenLine(m) {
   const who = seenBy(m);
-  const others = NAMES().filter((n) => n !== m.from).length;
-  const txt = !who.length ? 'Not seen yet' : who.length >= others ? 'Seen by everyone' : `Seen by ${who.join(', ')}`;
+  const others = (m.chat ? chatPeople(m.chat) : NAMES()).filter((n) => n !== m.from).length;
+  const txt = !who.length ? 'Not seen yet' : who.length >= others ? (others === 1 ? 'Seen' : 'Seen by everyone') : `Seen by ${who.join(', ')}`;
   return `<span class="seen">${who.length ? '✓✓ ' : '✓ '}${esc(txt)}</span>`;
 }
-function chat() {
+// The row of chats at the top of Messages: Everyone, each private chat you are in, and New.
+function chatChips(on) {
+  const dot = (n) => (n ? `<b class="chip-dot">${n}</b>` : '');
+  const chats = myChats().map((c) => c.key);
+  if (on && on !== 'new' && !chats.includes(on)) chats.unshift(on);
+  return `<nav class="chat-chips" aria-label="Chats">
+    <a href="#/chat"${!on ? ' aria-current="page"' : ''}>👨‍👩‍👧‍👦 Everyone${on ? dot(unreadIn(null)) : ''}</a>
+    <a href="#/chat/new" class="new"${on === 'new' ? ' aria-current="page"' : ''}>＋ Private chat</a>
+    ${chats.map((k) => `<a href="#/chat/${k}"${on === k ? ' aria-current="page"' : ''}>🔒 ${esc(chatName(k))}${on !== k ? dot(unreadIn(k)) : ''}</a>`).join('')}
+  </nav>`;
+}
+function chat(arg) {
   const me = S.me();
   if (!me) return whoGate('Messages', 'var(--green)');
-  const list = S.messages().slice(-200);
-  if (list.length) { try { localStorage.setItem('seen', String(Math.max(seen(), list[list.length - 1].at))); } catch { /* ignore */ } S.markSeen(me, list[list.length - 1].at); }
+  if (arg === 'new') return newChat();
+  const key = arg || null;
+  const people = key ? chatPeople(key) : NAMES();
+  if (key && (!people.includes(me) || people.length < 2)) return `<div class="screen">${header('Messages', 'That chat is not one of yours.', 'var(--green)')}${chatChips(null)}</div>`;
+  const list = S.messages(key).slice(-200);
+  if (list.length) { try { localStorage.setItem(seenStore(key), String(Math.max(seen(key), list[list.length - 1].at))); } catch { /* ignore */ } S.markSeen(me, list[list.length - 1].at, key); }
   const lastMine = [...list].reverse().find((m) => m.from === me);
   const canDelete = (m) => m.from === me || !!S.parent();
+  const others = people.filter((n) => n !== me);
   let lastDay = '';
   const rows = list.map((m) => {
     const d = dayStr(m.at);
@@ -966,16 +999,49 @@ function chat() {
     const mine = m.from === me;
     const picked = pickedMsg === m.id;
     const showSeen = mine && (picked || m === lastMine);
+    const words = textOf(m);
     const tools = picked && canDelete(m) ? `<div class="bubble-tools${mine ? ' mine' : ''}"><button type="button" class="chip" data-unmsg="${esc(m.id)}">🗑 Delete</button></div>` : '';
-    return `${sep}<div class="bubble${mine ? ' mine' : ''}${picked ? ' picked' : ''}" style="--who:${nameColour(m.from)}" data-msg="${esc(m.id)}">${mine ? '' : `<b>${esc(m.from)}</b>`}${m.pic ? `<button type="button" class="msg-pic" data-mpic="${esc(m.id)}" aria-label="Show the picture full screen"><img data-thumb="${esc(m.id)}" alt="Picture from ${esc(m.from)}"></button>` : ''}${m.pic && m.text === S.PIC_TEXT ? '' : `<p>${esc(m.text)}</p>`}<time>${showSeen ? seenLine(m) : ''}${timeStr(m.at)}</time></div>${tools}`;
+    return `${sep}<div class="bubble${mine ? ' mine' : ''}${picked ? ' picked' : ''}" style="--who:${nameColour(m.from)}" data-msg="${esc(m.id)}">${mine || (key && others.length === 1) ? '' : `<b>${esc(m.from)}</b>`}${m.pic ? `<button type="button" class="msg-pic" data-mpic="${esc(m.id)}" aria-label="Show the picture full screen"><img data-thumb="${esc(m.id)}" alt="Picture from ${esc(m.from)}"></button>` : ''}${m.pic && words === S.PIC_TEXT ? '' : `<p>${esc(words)}</p>`}<time>${showSeen ? seenLine(m) : ''}${timeStr(m.at)}</time></div>${tools}`;
   }).join('');
+  const title = key ? esc(chatName(key)) : 'Messages';
+  const lead = key ? `🔒 Private. Only ${esc(andList([...others, 'you']))} see these.` : 'The whole family sees these.';
+  const to = key ? (others.length === 1 ? others[0] : 'the group') : 'the family';
   return `<div class="screen chat-screen">
-    ${header('Messages', 'The whole family sees these.', 'var(--green)')}
+    ${header(title, lead, 'var(--green)')}
     ${familyStrip('chat')}
-    ${list.length ? '<p class="chat-tip">Tap a message to delete it or see who has seen it. Tap 📷 to send a picture or screenshot.</p>' : ''}
-    <div class="chat-list">${rows || '<p class="empty">No messages yet. Say hello!</p>'}</div>
+    ${chatChips(key)}
+    ${list.length ? `<p class="chat-tip">Tap a message to delete it or see who has seen it. Tap 📷 to send a picture.</p>` : ''}
+    <div class="chat-list">${rows || `<p class="empty">${key ? `No messages yet. Only ${esc(andList(others))} will see what you send here.` : 'No messages yet. Say hello!'}</p>`}</div>
     ${syncLine()}
-    <form class="chat-form" id="chatform"><label class="pic-btn" aria-label="Send a picture">${I.camera(26)}<input type="file" accept="image/*" multiple data-msgpic hidden></label><textarea name="text" rows="1" placeholder="Message the family" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
+    <form class="chat-form${key ? ' private' : ''}" id="chatform" data-chat="${key || ''}"><label class="pic-btn" aria-label="Send a picture">${I.camera(26)}<input type="file" accept="image/*" multiple data-msgpic hidden></label><textarea name="text" rows="1" placeholder="Message ${esc(to)}" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
+  </div>`;
+}
+// Who a private message goes to, and the group's name if it has one.
+const chatInfo = (key) => (key ? { key, to: chatPeople(key), name: (() => { const n = chatName(key); return n === andList(chatPeople(key).filter((x) => x !== S.me())) ? '' : n; })() } : null);
+// Start a private chat: tick one person, or a few for a small group.
+function newChat() {
+  const me = S.me();
+  if (!picking) picking = new Set();
+  const others = T.travellers.filter((p) => p.name !== me);
+  const quick = [
+    ['Parents', others.filter((p) => p.parent)], ['Kids', others.filter((p) => !p.parent)],
+    ...FAMILIES().map((f) => [plural(f), others.filter((p) => p.family === f)])
+  ].filter(([, list]) => list.length > 1);
+  const n = picking.size;
+  return `<div class="screen">
+    ${header('New private chat', 'Pick one person, or a few for a small group. Only the people you pick will see it.', 'var(--green)')}
+    ${familyStrip('chat')}
+    ${chatChips('new')}
+    <form class="section" id="newchatform">
+      <p class="h2">Quick groups</p>
+      <div class="chips">${quick.map(([label, list]) => `<button type="button" class="chip" data-pickset="${esc(list.map((p) => p.name).join('|'))}">${esc(label)}</button>`).join('')}</div>
+      <p class="h2" style="margin-top:16px">Who is it with?</p>
+      <div class="ready-grid">${others.map((p) => `<button type="button" class="ready-btn" data-pick="${esc(p.name)}" aria-pressed="${picking.has(p.name)}" style="--who:${nameColour(p.name)}"><span class="tick" aria-hidden="true">${picking.has(p.name) ? '✓' : ''}</span>${esc(p.name)}</button>`).join('')}</div>
+      ${n > 1 ? `<label class="h2" for="gname" style="display:block;margin-top:16px">Group name (optional)</label><input id="gname" name="gname" class="text-input" maxlength="40" placeholder="${esc(andList([...picking]))}">` : ''}
+      <button class="btn" type="submit" style="margin-top:16px"${n ? '' : ' disabled'}>${n ? `Chat with ${esc(andList([...picking]))}` : 'Pick someone first'}</button>
+      <p class="sub" style="margin-top:10px;text-align:center">You and them, nobody else. It shows up in your chats after the first message.</p>
+    </form>
+    <div class="end-space"></div>
   </div>`;
 }
 
@@ -989,12 +1055,13 @@ async function msgPicBlob(file) {
   }
   return shrink(file, 1000, 0.65);
 }
-function picturePrompt(files) {
+function picturePrompt(files, key) {
+  const to = key ? chatName(key) : 'the family';
   const urls = files.map((f) => URL.createObjectURL(f));
   const el = document.createElement('div');
   el.className = 'big-show sheet';
   el.innerHTML = `<form class="sheet-card" id="msgpicform"><div class="pic-previews">${urls.map((u) => `<img src="${u}" alt="">`).join('')}</div>
-    <label class="title" for="mcap">${files.length > 1 ? `Send ${files.length} pictures` : 'Send this picture'} to the family. Add a note (optional)</label>
+    <label class="title" for="mcap">${files.length > 1 ? `Send ${files.length} pictures` : 'Send this picture'} to ${esc(to)}${key ? ' (private)' : ''}. Add a note (optional)</label>
     <input id="mcap" class="text-input" maxlength="300" placeholder="Our arrival QR codes">
     <button class="btn" type="submit">Send</button><button class="btn ink" type="button" data-act="cancel">Cancel</button></form>`;
   document.body.appendChild(el);
@@ -1010,7 +1077,7 @@ function picturePrompt(files) {
         btn.textContent = files.length > 1 ? `Sending ${i + 1} of ${files.length}…` : 'Sending…';
         const thumb = await sealBlob(T, await shrink(files[i], 420, 0.7));
         const full = await sealBlob(T, await msgPicBlob(files[i]));
-        await S.sendPicture({ thumb, full, text: i === 0 ? note : '' });
+        await S.sendPicture({ thumb, full, text: i === 0 ? note : '', chat: chatInfo(key) });
       }
     } catch (err) {
       console.warn('Could not send picture', err);
@@ -1045,7 +1112,7 @@ function addSaveButton(box, blob, name) {
 async function hydrateThumbs() {
   for (const img of app.querySelectorAll('img[data-thumb]')) {
     const id = img.dataset.thumb;
-    const m = S.messages().find((x) => x.id === id);
+    const m = S.myMessage(id);
     if (!m || !m.pic) continue;
     try {
       if (!thumbCache.has(id)) thumbCache.set(id, URL.createObjectURL(await openSealed(T, m.pic)));
@@ -1579,7 +1646,7 @@ function backFor(name, arg) {
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
-    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat, shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
+    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
@@ -1602,10 +1669,12 @@ function render() {
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic]');
+  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic],[data-pick],[data-pickset]');
   if (!t) return;
   const act = t.dataset.act;
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
+  if (t.dataset.pick) { const n = t.dataset.pick; if (picking.has(n)) picking.delete(n); else picking.add(n); render(); return; }
+  if (t.dataset.pickset) { picking = new Set(t.dataset.pickset.split('|')); render(); return; }
   if (t.dataset.planin) { S.togglePlanIn(t.dataset.planin); render(); return; }
   if (t.dataset.unmsg) {
     if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to delete'; return; }
@@ -1614,7 +1683,7 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.mpic) {
     const id = t.dataset.mpic;
     const small = t.querySelector('img');
-    const m = S.messages().find((x) => x.id === id);
+    const m = S.myMessage(id);
     zoom(small.src || '', false, m ? `${m.from}, ${dayStr(m.at)} ${timeStr(m.at)}` : '');
     const data = await S.fullPicture(id);
     const shown = document.querySelector('.photo-zoom img');
@@ -1717,8 +1786,15 @@ app.addEventListener('submit', async (e) => {
   } else if (f.id === 'chatform') {
     const text = f.text.value.trim();
     if (!text) return;
-    S.sendMessage(text);
+    S.sendMessage(text, chatInfo(f.dataset.chat || null));
     render();
+  } else if (f.id === 'newchatform') {
+    if (!picking || !picking.size) return;
+    const key = chatKey([S.me(), ...picking]);
+    const name = String(new FormData(f).get('gname') || '').trim();
+    if (name) chatNames.set(key, name);
+    picking = null;
+    location.hash = `#/chat/${key}`;
   } else if (f.id === 'shoutform') {
     const fd = new FormData(f);
     const cur = fd.get('cur');
@@ -1743,7 +1819,7 @@ app.addEventListener('change', async (e) => {
   const pick = e.target.closest('[data-diary]');
   if (pick && pick.files.length) { const file = pick.files[0]; pick.value = ''; diaryPrompt(file); return; }
   const mp = e.target.closest('[data-msgpic]');
-  if (mp && mp.files.length) { const files = [...mp.files].slice(0, 6); mp.value = ''; picturePrompt(files); return; }
+  if (mp && mp.files.length) { const files = [...mp.files].slice(0, 6); mp.value = ''; const f = mp.closest('form'); picturePrompt(files, (f && f.dataset.chat) || null); return; }
   const input = e.target.closest('[data-add]');
   if (!input || !input.files.length) return;
   for (const f of input.files) await addPhoto(input.dataset.add, f.type === 'application/pdf' ? f : await shrink(f));

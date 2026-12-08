@@ -81,17 +81,26 @@ exports.reminders = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/To
   }
 });
 
+// Alerts look like iPhone Messages: one person -> title is their name and the body is the message;
+// a group or the whole family -> title is the group and the body starts with who wrote it.
+// Each message gets its own alert (they don't replace each other), with the whole message in it.
 exports.newMessage = onDocumentCreated('trips/{trip}/messages/{id}', async (event) => {
   const m = event.data && event.data.data();
   if (!m || !m.text) return;
   await setup();
   const trip = db.collection('trips').doc(event.params.trip);
-  const cut = (x) => (x.length > 140 ? `${x.slice(0, 137)}…` : x);
-  if (Array.isArray(m.to) && m.to.length && m.chat) {
-    // A private chat: the words are in "body", and only the people in the chat get the alert.
-    const title = m.group ? `${m.from || 'Someone'} in ${m.group}` : `${m.from || 'Someone'} (private)`;
-    await sendAll(trip, { title, body: cut(String(m.body || m.text)), url: `#/chat/${m.chat}`, tag: `chat-${m.chat}` }, m.from, 'chat', m.to);
+  const from = m.from || 'Someone';
+  const isPrivate = Array.isArray(m.to) && m.to.length && m.chat;
+  let words = String(isPrivate ? (m.body || '') : m.text);
+  if (m.pic) words = words && words !== '📷 Picture' ? `📷 ${words}` : '📷 Picture';
+  if (words.length > 1000) words = `${words.slice(0, 997)}…`;
+  const tag = `m-${event.params.id}`;
+  if (isPrivate) {
+    const others = m.to.filter((n) => n !== from);
+    const one = others.length === 1;
+    const title = one ? from : (m.group || [from, ...others].join(', '));
+    await sendAll(trip, { title, body: one ? words : `${from}: ${words}`, url: `#/chat/${m.chat}`, tag }, m.from, 'chat', m.to);
     return;
   }
-  await sendAll(trip, { title: `${m.from || 'Family'} says`, body: cut(m.text), url: '#/chat', tag: 'chat' }, m.from, 'chat');
+  await sendAll(trip, { title: 'Everyone', body: `${from}: ${words}`, url: '#/chat/family', tag }, m.from, 'chat');
 });

@@ -54,6 +54,8 @@ export const qr = (s = 44) => svg(s, s, '0 0 24 24', `<rect x="3" y="3" width="7
 export const printer = (s = 22) => svg(s, s, '0 0 24 24', `<rect x="6" y="3" width="12" height="6" fill="#FFFFFF" stroke="${INK}" style="stroke-width:1.6"/><rect x="3" y="9" width="18" height="8" rx="2" fill="#FFE58A" stroke="${INK}" style="stroke-width:1.6"/><rect x="7" y="14" width="10" height="7" fill="#FFFFFF" stroke="${INK}" style="stroke-width:1.6"/>`);
 
 const stroke = (d, s = 24, w = 2.2) => svg(s, s, '0 0 24 24', `<path d="${d}" fill="none" stroke="currentColor" style="stroke-width:${w};stroke-linecap:round;stroke-linejoin:round"/>`);
+export const compose = (s = 26) => stroke('M12 4 H6 A2 2 0 0 0 4 6 V18 A2 2 0 0 0 6 20 H18 A2 2 0 0 0 20 18 V12 M18.5 3.5 A2.1 2.1 0 0 1 21.5 6.5 L13 15 L9 16 L10 12 Z', s, 2);
+export const sendUp = (s = 20) => svg(s, s, '0 0 24 24', '<path d="M12 19 V5 M6 11 L12 5 L18 11" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>');
 export const back = (s = 18) => stroke('M15 5 L8 12 L15 19', s, 2.6);
 export const chevron = (s = 20) => stroke('M9 5 L16 12 L9 19', s, 2.4);
 export const external = (s = 18) => stroke('M14 4 H20 V10 M20 4 L11 13 M18 14 V19 A1 1 0 0 1 17 20 H5 A1 1 0 0 1 4 19 V7 A1 1 0 0 1 5 6 H10', s, 2.2);

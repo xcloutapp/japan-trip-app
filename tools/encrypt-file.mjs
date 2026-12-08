@@ -12,7 +12,7 @@ if (!trip.fileKey) throw new Error('trip.json has no fileKey');
 const key = await crypto.subtle.importKey('raw', Buffer.from(trip.fileKey, 'base64'), 'AES-GCM', false, ['encrypt']);
 const iv = crypto.getRandomValues(new Uint8Array(12));
 const body = await readFile(src);
-const type = /\.png$/i.test(src) ? 'image/png' : 'image/jpeg';
+const type = /\.png$/i.test(src) ? 'image/png' : /\.pdf$/i.test(src) ? 'application/pdf' : 'image/jpeg';
 const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, body));
 // File layout: 1 byte type length, type, 12-byte iv, ciphertext
 const t = Buffer.from(type);

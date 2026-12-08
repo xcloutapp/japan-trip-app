@@ -111,6 +111,7 @@ function pic(ctx, kind, size = 46) {
   const { I } = ctx;
   if (kind === 'hotel') return `<span class="tile" style="width:${size}px;height:${size}px;background:${HOTEL_TINT}">${I.hotel(Math.round(size * 0.66))}</span>`;
   if (kind === 'parking') return I.kindTile('car', size);
+  if (kind === 'insurance') return `<span class="tile" style="width:${size}px;height:${size}px;background:#E4F2EA">${I.shield(Math.round(size * 0.66))}</span>`;
   if (kind === 'other') return `<span class="tile" style="width:${size}px;height:${size}px;background:#FFF3C4">${I.coins(Math.round(size * 0.66))}</span>`;
   return I.kindTile(kind, size);
 }
@@ -160,7 +161,7 @@ function homeScreen(ctx) {
   const next = n.list.filter((x) => x.paidAmt < x.yen).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 2);
   const groups = {};
   n.list.forEach((x) => { const g = x.cat || x.kind; (groups[g] = groups[g] || { yen: 0, est: false, kind: x.kind }); groups[g].yen += x.yen; groups[g].est = groups[g].est || !!x.est; });
-  const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', other: 'Other' };
+  const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', insurance: 'Insurance', other: 'Other' };
   const payers = [...new Set(n.list.filter((x) => x.paidAmt > 0).map((x) => x.payer))];
   return `<div class="screen">
     ${header('Trip money', 'What we have spent, what is still to pay, and who owes who.', '#15805A')}

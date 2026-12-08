@@ -671,7 +671,7 @@ const DOCS = [
 ];
 const docInfo = (id) => { try { return JSON.parse(localStorage.getItem(`doc-${id}`)) || {}; } catch { return {}; } };
 const docCount = {};
-const docSub = (d) => { const i = docInfo(d.id); const n = docCount[d.id]; const bits = []; if (i.policy) bits.push(`Policy ${i.policy}`); if (n) bits.push(`${n} file${n > 1 ? 's' : ''} on this phone`); return bits.length ? bits.join(' · ') : 'Nothing added yet'; };
+const docSub = (d) => { const i = d.id === 'insurance' && T.insurance ? { policy: T.insurance.policy } : docInfo(d.id); const n = docCount[d.id]; const bits = []; if (i.policy) bits.push(`Policy ${i.policy}`); if (n) bits.push(`${n} file${n > 1 ? 's' : ''} on this phone`); return bits.length ? bits.join(' · ') : 'Nothing added yet'; };
 // Visit Japan Web QR codes (trip.json `vjwCodes` {name: encrypted file}). Your own big, everyone's below.
 function vjwCodes() {
   const codes = T.vjwCodes || {};
@@ -700,6 +700,31 @@ function arrivalFormGuide() {
     <div class="section"><a class="btn ink" href="https://www.vjw.digital.go.jp/" target="_blank" rel="noopener">Open Visit Japan Web ${I.external()}</a></div>`;
 }
 
+// Travel insurance for the whole family (trip.json `insurance`): call and policy number first, then who is covered and the certificate.
+function insuranceCard() {
+  const n = T.insurance;
+  if (!n) return '';
+  const day = (x) => fmt(x);
+  const covered = new Set(n.covered || []);
+  return `<div class="section"><div class="stack tight">
+      <a class="card ref-card" href="tel:${esc(n.phone.replace(/[^+0-9]/g, ''))}"><span class="eyebrow">Emergency help, 24 hours (${esc(n.insurer)})</span><span class="ref-big">${esc(n.phone)}</span><span class="copy-hint">Tap to call. From Japan it is an overseas call to Australia.</span></a>
+      <button type="button" class="card ref-card" data-copy="${esc(n.policy)}"><span class="eyebrow">Policy number</span><span class="ref-big">${esc(n.policy)}</span><span class="copy-hint">Tap to copy</span></button>
+    </div></div>
+    <div class="section"><p class="section-title">Who is covered</p><div class="card phrase-list">
+      ${T.travellers.map((t) => `<div class="phrase"><span class="grow en">${esc(t.name)}</span><span class="${covered.has(t.name) ? 'ins-yes' : 'ins-no'}">${covered.has(t.name) ? 'Covered' : 'Not on this policy'}</span></div>`).join('')}
+    </div>${n.notCovered ? `<p class="sub" style="margin-top:8px">${esc(n.notCovered)}</p>` : ''}</div>
+    <div class="section"><p class="section-title">The policy</p><div class="card phrase-list">
+      ${[['Insurer', n.insurer], ['Plan', n.plan], ['Dates', `${day(n.start)} to ${day(n.end)}`], ['Travelling to', n.to], ['Excess', n.excess], ['Cancellation limit', n.cancelLimit], ['Add-ons', n.addOns], ['Email', n.email]].filter(([, v]) => v).map(([k, v]) => `<div class="phrase"><span class="grow en">${esc(k)}</span><span class="ins-v">${esc(v)}</span></div>`).join('')}
+    </div></div>
+    <div class="section"><div class="stack tight">
+      ${n.pdf ? `<a class="btn ink" data-filelink="${esc(n.pdf)}" target="_blank" rel="noopener">Open the policy (PDF)</a>` : ''}
+      ${n.claimsUrl ? `<a class="btn" href="${esc(n.claimsUrl)}" target="_blank" rel="noopener">Make a claim online ${I.external()}</a>` : ''}
+    </div>
+      <p class="sub" style="margin-top:8px">Keep receipts, police or medical reports and photos if something goes wrong. Claims are done online after the event.</p>
+    </div>
+    ${n.picture ? `<div class="section"><p class="section-title">Certificate of insurance</p><figure class="card ticket-pic"><img data-file="${esc(n.picture)}" data-zoom alt="1Cover certificate of insurance"><figcaption>Tap to make it bigger. Works with no internet.</figcaption></figure></div>` : ''}`;
+}
+
 function docPage(id) {
   const d = DOCS.find((x) => x.id === id);
   if (!d) return notFound();
@@ -708,7 +733,8 @@ function docPage(id) {
   return `<div class="screen">
     ${header(esc(d.title), esc(d.lead), 'var(--ink)')}
     ${id === 'vjw' ? vjwCodes() + arrivalFormGuide() : ''}
-    ${facts.length ? `<div class="section"><div class="stack tight">${facts.map(([k, label]) => k === 'phone'
+    ${id === 'insurance' ? insuranceCard() : ''}
+    ${facts.length && !(id === 'insurance' && T.insurance) ? `<div class="section"><div class="stack tight">${facts.map(([k, label]) => k === 'phone'
       ? `<a class="card ref-card" href="tel:${esc(info[k].replace(/[^+0-9]/g, ''))}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to call</span></a>`
       : `<button type="button" class="card ref-card" data-copy="${esc(info[k])}"><span class="eyebrow">${esc(label)}</span><span class="ref-big">${esc(info[k])}</span><span class="copy-hint">Tap to copy</span></button>`).join('')}</div></div>` : ''}
     <div class="section"><p class="section-title">On this phone</p>
@@ -716,7 +742,7 @@ function docPage(id) {
       <label class="btn ink add-photo">${esc(d.add)}<input type="file" accept="image/*,application/pdf" data-add="doc-${id}" multiple hidden></label>
       <p class="sub" style="margin-top:8px">Saved on this phone only, so it opens with no internet. When someone emails it to you, save the attachment to Files, then add it here.</p>
     </div>
-    ${d.fields.length ? `<div class="section"><p class="section-title">Details</p><form class="card pad stack tight" id="docform" data-doc="${id}">
+    ${d.fields.length && !(id === 'insurance' && T.insurance) ? `<div class="section"><p class="section-title">Details</p><form class="card pad stack tight" id="docform" data-doc="${id}">
       ${d.fields.map(([k, label]) => `<label class="field"><span>${esc(label)}</span><input name="${k}" value="${esc(info[k] || '')}" autocomplete="off"${k === 'phone' ? ' inputmode="tel"' : ''}></label>`).join('')}
       <button class="btn ink" type="submit">Save</button>
     </form></div>` : ''}
@@ -770,6 +796,9 @@ function seatTickets(k) {
 async function hydrate() {
   for (const img of app.querySelectorAll('img[data-file]')) {
     try { img.src = await openFile(T, img.dataset.file); } catch { img.alt = 'Could not open this picture. Connect to the internet once and try again.'; }
+  }
+  for (const a of app.querySelectorAll('a[data-filelink]')) {
+    try { a.href = await openFile(T, a.dataset.filelink); } catch { a.textContent = 'Connect to the internet once to open this'; }
   }
   for (const box of app.querySelectorAll('[data-photos]')) {
     const list = await photosFor(box.dataset.photos).catch(() => []);

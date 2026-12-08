@@ -648,6 +648,7 @@ function tickets() {
     ${header('Tickets and documents', 'Everything you might need to show someone', '#FFC93C', true)}
     ${myTicketCard(today())}
     <div class="section"><p class="section-title">Documents</p><div class="list">
+      <a class="lrow" href="#/suica"><img class="lthumb doc-ic suica-thumb" src="img/suica/card.jpg" alt=""><span class="grow"><b>Suica</b><small>How to add it to Apple Wallet</small></span>${I.chevron(16)}</a>
       <a class="lrow" href="#/passports"><span class="lthumb doc-ic">${I.passport(30)}</span><span class="grow"><b>Passports</b><small>Locked. Only parents can see everyone's.</small></span>${I.chevron(16)}</a>
       ${DOCS.map((d) => `<a class="lrow" href="#/doc/${d.id}"><span class="lthumb doc-ic">${d.icon()}</span><span class="grow"><b>${esc(d.title)}</b><small>${esc(docSub(d))}</small></span>${I.chevron(16)}</a>`).join('')}
     </div></div>
@@ -1351,9 +1352,41 @@ function settings() {
   </div>`;
 }
 
+/* ---------- Suica guide ---------- */
+// Adding Suica to Apple Wallet, step by step with Steve's screenshots (img/suica/). Nothing private in them.
+const SUICA_STEPS = [
+  ['1-transit-card', 'Open the Wallet app and tap + at the top right. Then tap Transit Card.'],
+  ['2-suica', 'Type Suica in the search box at the bottom, then tap Suica.'],
+  ['3-add-new-card', 'Tap Add New Card. (Not Transfer Existing Card.)'],
+  ['4-amount', 'Tap JPY 5,000, then tap Add at the top right.'],
+  ['5-agree', 'Tap Agree at the bottom.'],
+  ['6-adding', 'Pay with your bank card: double-click the side button and look at your phone. Wait while it says Adding Card.'],
+  ['7-done', 'Tap Done. It is now your Express Transit Card, so it works just by holding your phone to the reader. No Face ID needed.'],
+  ['8-in-wallet', 'All done. Suica sits at the top of your Wallet. Go back to Get ready and tap Got it.']
+];
+function suicaGuide() {
+  return `<div class="screen">
+    ${header('Suica on your iPhone', 'Your card for trains, buses and 7-Eleven. Set it up at home before we fly: it takes 2 minutes.', '#1A9E6B')}
+    <div class="note note-yellow"><img src="img/suica/card.jpg" alt="" class="suica-mini"><div><p class="title">Load ¥5,000 (about A$47)</p><p>You have to add money to make the card. ¥1,000 is the smallest. Top up any time in Wallet, even in Japan.</p></div></div>
+    <div class="section"><p class="section-title">8 steps</p><div class="stack">
+      ${SUICA_STEPS.map(([img, text], i) => `<figure class="card pad guide-step"><figcaption><b class="step-no">${i + 1}</b><span>${esc(text)}</span></figcaption><img src="img/suica/${img}.jpg" alt="Step ${i + 1}" loading="lazy"${img === '8-in-wallet' ? ' class="wide"' : ''}></figure>`).join('')}
+    </div></div>
+    <div class="section"><p class="section-title">Good to know</p><div class="card pad"><ul class="bullets">
+      <li><b>Card declined?</b> Try a Mastercard or Amex. Some Australian Visa credit cards are turned down for Suica. Visa debit cards usually work.</li>
+      <li><b>No bank card on your phone?</b> Ask a parent to help you set it up. In Japan you can also top up with cash at 7-Eleven or FamilyMart (say "Suica charge, please"), at station ticket machines, or at 7-Bank ATMs.</li>
+      <li><b>Top up:</b> in Wallet tap Suica, then Add Money. A card can hold up to ¥20,000.</li>
+      <li><b>Using it:</b> hold the top of your iPhone on the round IC reader at the gate, on the way in and out. It also pays at 7-Eleven, vending machines and lots of shops.</li>
+      <li><b>Not for our booked trains:</b> the bullet trains and the Fuji Excursion use the QR tickets in this app.</li>
+      <li><b>Do not load too much.</b> Leftover yen is hard to get back once we are home, so spend it before we fly out.</li>
+    </ul></div></div>
+    <div class="section"><a class="btn ink" href="#/apps">Back to Get ready</a></div>
+    <div class="end-space"></div>
+  </div>`;
+}
+
 /* ---------- travel apps checklist ---------- */
 const APPS = [
-  { id: 'suica', name: 'Suica in Apple Wallet', who: 'all', why: 'Tap on trains and buses, and pay at 7-Eleven. It lives in Apple Wallet, not the App Store. In Wallet tap +, then Transit Card, then Suica. iPhone 8 or newer.', link: 'https://support.apple.com/en-au/HT207154', linkText: 'How to add Suica (Apple)' },
+  { id: 'suica', name: 'Suica in Apple Wallet', who: 'all', why: 'Tap on trains and buses, and pay at 7-Eleven. It lives in Apple Wallet, not the App Store. Load ¥5,000. iPhone 8 or newer.', link: '#/suica', linkText: 'How to add it, step by step' },
   { id: 'vjw', name: 'Visit Japan Web', who: 'parents', why: 'Immigration and customs QR codes for arriving in Japan. A parent can add the whole family.', link: 'https://www.vjw.digital.go.jp/' },
   { id: 'cathay', name: 'Cathay Pacific', who: 'all', why: 'Check in and boarding passes for our flights.', search: 'Cathay Pacific' },
   { id: 'gmaps', name: 'Google Maps', who: 'all', why: 'Best for train times and walking directions in Japan.', search: 'Google Maps' },
@@ -1392,7 +1425,7 @@ function appsScreen() {
     <div class="section"><div class="stack tight">${notifyRow()}${mine.map((a) => `<div class="card pad app-row">
       <div class="row" style="align-items:flex-start"><div class="grow"><p class="title">${esc(a.name)}</p><p class="sub">${esc(a.why)}</p></div>
       <button type="button" class="vote-btn" data-app="${a.id}|${esc(me)}" aria-pressed="${has(a, me)}">${has(a, me) ? '✓ Got it' : 'Got it?'}</button></div>
-      ${appLink(a) ? `<a class="map-btn" style="margin-top:10px" href="${appLink(a)}" target="_blank" rel="noopener">${a.linkText || (a.link ? 'Open the website' : 'Find it in the App Store')}</a>` : ''}
+      ${appLink(a) ? `<a class="map-btn" style="margin-top:10px" href="${appLink(a)}"${appLink(a).startsWith('#') ? '' : ' target="_blank" rel="noopener"'}>${a.linkText || (a.link ? 'Open the website' : 'Find it in the App Store')}</a>` : ''}
     </div>`).join('')}</div></div>
     ${grid}
     ${syncLine()}
@@ -1635,14 +1668,14 @@ function lockScreen(error) {
 
 /* ---------- router ---------- */
 const TABS = [
-  { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'passports', 'next', 'money', 'budget'] },
+  { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'suica', 'passports', 'next', 'money', 'budget'] },
   { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
   { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'plans', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
-  journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'], budget: ['#/parent', 'Parent mode'],
+  journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], suica: ['#/tickets', 'Tickets'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'], budget: ['#/parent', 'Parent mode'],
   taxis: ['#/trip', 'Getting around'], map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
 };
 
@@ -1652,7 +1685,7 @@ const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
 // Screens visited in this session, so Back returns to where you actually came from.
 const trail = [];
-const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', journey: 'Journey', apps: 'Get ready', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
+const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
 function track() {
   const h = location.hash || '#/home';
   if (['#/home', '#/days', '#/chat', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
@@ -1671,7 +1704,7 @@ function backFor(name, arg) {
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
-    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
+    home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, suica: suicaGuide, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };

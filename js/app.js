@@ -969,11 +969,11 @@ function seenLine(m) {
   return `<span class="seen">${who.length ? '✓✓ ' : '✓ '}${esc(txt)}</span>`;
 }
 // The row of chats at the top of Messages: Everyone, each private chat you are in, and New.
-function chatChips(on) {
+function chatChips(on, dock = false) {
   const dot = (n) => (n ? `<b class="chip-dot">${n}</b>` : '');
   const chats = myChats().map((c) => c.key);
   if (on && on !== 'new' && !chats.includes(on)) chats.unshift(on);
-  return `<nav class="chat-chips" aria-label="Chats">
+  return `<nav class="chat-chips${dock ? ' dock' : ''}" aria-label="Chats">
     <a href="#/chat"${!on ? ' aria-current="page"' : ''}>👨‍👩‍👧‍👦 Everyone${on ? dot(unreadIn(null)) : ''}</a>
     <a href="#/chat/new" class="new"${on === 'new' ? ' aria-current="page"' : ''}>＋ Private chat</a>
     ${chats.map((k) => `<a href="#/chat/${k}"${on === k ? ' aria-current="page"' : ''}>🔒 ${esc(chatName(k))}${on !== k ? dot(unreadIn(k)) : ''}</a>`).join('')}
@@ -1009,10 +1009,10 @@ function chat(arg) {
   return `<div class="screen chat-screen">
     ${header(title, lead, 'var(--green)')}
     ${familyStrip('chat')}
-    ${chatChips(key)}
     ${list.length ? `<p class="chat-tip">Tap a message to delete it or see who has seen it. Tap 📷 to send a picture.</p>` : ''}
     <div class="chat-list">${rows || `<p class="empty">${key ? `No messages yet. Only ${esc(andList(others))} will see what you send here.` : 'No messages yet. Say hello!'}</p>`}</div>
     ${syncLine()}
+    ${chatChips(key, true)}
     <form class="chat-form${key ? ' private' : ''}" id="chatform" data-chat="${key || ''}"><label class="pic-btn" aria-label="Send a picture">${I.camera(26)}<input type="file" accept="image/*" multiple data-msgpic hidden></label><textarea name="text" rows="1" placeholder="Message ${esc(to)}" maxlength="1000" required></textarea><button type="submit" class="send-btn">Send</button></form>
   </div>`;
 }

@@ -914,3 +914,21 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .ds-back + .ds-step { border-top: 0; }
 .ds-tix { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; background: var(--red); color: #FFFFFF; font-weight: 700; font-size: 14px; border-radius: 10px; padding: 8px 12px; }
 .ds-tix svg { background: #FFFFFF; border-radius: 4px; }
+/* Tickets added in the app (js/addtix.js) */
+.add-tix { margin-top: 0; }
+.added-flag { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 10px; background: #D7F2E6; color: #10744E; font-size: 12px; font-weight: 700; }
+.tx-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+.tx-kind { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 14px; border: 2px solid #C9D3E6; background: #FFFFFF; color: var(--ink); }
+.tx-kind small { font-size: 12px; font-weight: 700; }
+.tx-kind[aria-pressed='true'] { border-color: var(--ink); background: #EEF3FA; box-shadow: inset 0 0 0 1px var(--ink); }
+.tx-file { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.tx-thumb { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: #EEF3FA; }
+.tx-thumb-pdf { display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFFFFF; background: var(--red); }
+.tx-fname { margin-top: 4px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+.tx-x { width: 40px; height: 40px; border-radius: 20px; border: 0; background: #EEF3FA; font-size: 16px; color: var(--muted); flex-shrink: 0; }
+.tx-tell { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+.tx-tell input { width: 22px; height: 22px; }
+.tx-pdf .btn { margin-top: 0; }
+.qr-card.small.tx-pdf .btn { min-height: 44px; font-size: 14px; padding: 0 10px; }
+.pic-del { margin-top: 8px; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; min-height: 32px; }
+.btn[disabled] { opacity: 0.5; }

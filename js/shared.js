@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, tix: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -230,6 +230,50 @@ export function markIdeaPlanned(id) {
   send(C.setFields(`ideas/${id}`, { planned: true }, true));
 }
 
+/* ---------- tickets a parent adds on their phone (fast passes, park tickets, QR codes) ----------
+   A ticket: { title, date, kind, ref, note, link (a booked ticket it belongs with), by, pics }.
+   pics is a map { <pid>: { who, thumb, type, parts, at } }: who is a traveller's name, or '' for everyone.
+   The thumb is a small locked picture; the full locked file is in photoFull/t-<pid> (a PDF may be split
+   into parts photoFull/t-<pid>-1, -2 ... because one database document holds at most about 1 MB). */
+export const addedTickets = () => live('tix');
+export const addedTicket = (id) => { const x = st.tix[id]; return x && !x.deleted ? x : null; };
+export const addTicket = (t) => addTo('tix', { ...t, by: me() || parent() || 'A parent', pics: {} });
+export const removeTicket = (id) => hide('tix', id);
+export function addTicketPic(id, { who, thumb, type, parts }) {
+  const pid = C.newId();
+  const row = { who: who || '', thumb, type, parts: parts.length, at: Date.now() };
+  const x = st.tix[id];
+  if (x) x.pics = { ...(x.pics || {}), [pid]: row };
+  parts.forEach((data, i) => {
+    const key = `t-${pid}${parts.length > 1 ? `-${i + 1}` : ''}`;
+    kvSet(`full:${key}`, data);
+    send(C.setFields(`photoFull/${key}`, { data }));
+  });
+  send(C.setFields(`tix/${id}`, { [`pics.${pid}`]: row }, true));
+  return pid;
+}
+export function removeTicketPic(id, pid) {
+  const x = st.tix[id];
+  if (x && x.pics && x.pics[pid]) x.pics[pid] = { ...x.pics[pid], deleted: true, thumb: '' };
+  send(C.setFields(`tix/${id}`, { [`pics.${pid}.deleted`]: true, [`pics.${pid}.thumb`]: '' }, true));
+}
+// The whole locked file for one picture, joined back together if it was split.
+export async function ticketFile(pid, parts = 1) {
+  const keys = parts > 1 ? Array.from({ length: parts }, (_, i) => `t-${pid}-${i + 1}`) : [`t-${pid}`];
+  const out = [];
+  for (const key of keys) {
+    let data = await kvGet(`full:${key}`);
+    if (!data && C.ready()) {
+      const d = await C.getDoc(`photoFull/${key}`).catch(() => null);
+      data = d && d.data;
+      if (data) kvSet(`full:${key}`, data);
+    }
+    if (!data) return null;
+    out.push(data);
+  }
+  return out;
+}
+
 export const photos = () => live('photos');
 export async function addDiaryPhoto({ thumb, full, caption, date }) {
   const id = C.newId();
@@ -301,7 +345,7 @@ async function pull() {
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));
   st.votes = v || {};
   // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas'];
+  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas', 'tix'];
   const got = await Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))));
   colls.forEach((coll, i) => got[i].forEach((x) => { st[coll][x.id] = x; st.since[coll] = Math.max(st.since[coll] || 0, x.ts || 0); }));
   st.rev = rev;

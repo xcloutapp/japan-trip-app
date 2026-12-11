@@ -1053,3 +1053,4 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .pedit-l { font-weight: 700; font-size: 14px; margin: 6px 0 8px; }
 .prow2 .pedit { padding: 0 14px 14px 14px; }
 .pdone { margin-top: 8px; }
+.pclose { display: block; width: 100%; margin-top: 12px; min-height: 44px; border-radius: 22px; border: 0; background: var(--ink); color: #FFFFFF; font-weight: 800; font-size: 15px; }

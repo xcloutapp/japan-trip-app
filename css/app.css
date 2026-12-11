@@ -1030,3 +1030,26 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .pedit-row > span { font-weight: 700; font-size: 14px; }
 .ptime { width: auto; margin-top: 0; min-height: 40px; }
 .padd .text-input { margin-top: 8px; }
+/* park plan on top, drag to reorder */
+.pplan2 { display: flex; flex-direction: column; gap: 8px; }
+.prow2 { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); position: relative; }
+.prow2.dragging { z-index: 5; box-shadow: 0 10px 30px rgba(20,33,61,0.25); opacity: 0.96; }
+.prow2-top { display: flex; align-items: stretch; }
+.prow2-main { flex: 1; display: flex; gap: 12px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 12px 4px 12px 14px; min-height: 60px; }
+.prow2-main .pt { flex: none; width: 62px; font-weight: 800; font-size: 14px; color: var(--purple); padding-top: 2px; }
+.prow2-main b { display: block; font-size: 16px; line-height: 1.25; }
+.prow2-main small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.prow2-main small.pleave { color: var(--red); font-weight: 700; }
+.pgrip { flex: none; width: 52px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--muted); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.ppin { flex: none; width: 52px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.prow2.pin { background: #FFF8E1; }
+.prow2.pin .pt { color: var(--red); }
+.prow2.next { border: 3px solid var(--purple); }
+.prow2.late .pt { color: var(--muted); text-decoration: line-through; }
+.pnext-tag { display: inline-block; font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; background: var(--purple); color: #FFFFFF; border-radius: 8px; padding: 2px 7px; margin-bottom: 4px; }
+.pnext-btns2 { display: flex; gap: 8px; padding: 0 14px 12px 88px; }
+.pbtn2 { flex: 1; min-height: 44px; border-radius: 22px; border: 2px solid #C9D3E6; background: #FFFFFF; font-weight: 800; font-size: 15px; }
+.pbtn2.ok { background: var(--purple); border-color: var(--purple); color: #FFFFFF; flex: 1.5; }
+.pedit-l { font-weight: 700; font-size: 14px; margin: 6px 0 8px; }
+.prow2 .pedit { padding: 0 14px 14px 14px; }
+.pdone { margin-top: 8px; }

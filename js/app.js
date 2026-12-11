@@ -10,7 +10,7 @@ import { drawStepMap } from './stepmap.js';
 import { budgetScreen, wireBudget } from './budget.js';
 import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, addScreen, hydrateTix } from './addtix.js';
 import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
-import { parkScreen, parkCard, wirePark } from './park.js';
+import { parkScreen, parkCard, wirePark, parkBusy } from './park.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -2139,7 +2139,7 @@ function redraw() {
   const name = (location.hash || '#/home').split('/')[1] || 'home';
   // In a conversation, new messages show straight away, even while you're typing.
   if (!editing && patchChat()) { redrawLater = false; return; }
-  if (editing || QUIET.includes(name) || document.querySelector('.sheet') || typing()) { redrawLater = true; return; }
+  if (editing || QUIET.includes(name) || document.querySelector('.sheet') || typing() || parkBusy()) { redrawLater = true; return; }
   redrawLater = false;
   render();
 }

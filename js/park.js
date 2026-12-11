@@ -215,7 +215,62 @@ function simulate(P, day, items, waits, now, here, factor) {
   return { plan, missed, end: t };
 }
 
+/* ---------- the family's own order ---------- */
+const isPinned = (x) => toMin(x.at) !== null && x.p !== 'maybe';
+
+// The order the rules would pick, for when nobody has dragged anything yet (or after "Re-plan for me").
+function smartOrder(P, day, items, waits, now, here, factor) {
+  const sim = simulate(P, day, items, waits, now, here, factor);
+  const ids = sim.plan.filter((s) => !s.gap && !s.fixed).map((s) => s.x.id);
+  const rest = items.filter((x) => !x.st && !isPinned(x) && !ids.includes(x.id)).sort((a, b) => WEIGHT[b.p] - WEIGHT[a.p]).map((x) => x.id);
+  return [...ids, ...rest];
+}
+
+// Times for the list in our order. Things with a set time stay pinned at that time;
+// anything that would make us late for one moves after it.
+function planInOrder(P, day, items, waits, now, here, factor, order) {
+  const flex = order.map((id) => items.find((x) => x.id === id)).filter((x) => x && !x.st && !isPinned(x));
+  items.filter((x) => !x.st && !isPinned(x) && !flex.includes(x)).forEach((x) => flex.push(x));
+  const pins = items.filter((x) => !x.st && isPinned(x)).sort((a, b) => toMin(a.at) - toMin(b.at));
+  const placed = new Set();
+  const rows = [];
+  let t = now;
+  let at = here;
+  const nextPin = () => pins.find((f) => !placed.has(f.id));
+  const placePin = (f) => {
+    const w = walk(P, at, f.z);
+    const s = Math.max(t + w, toMin(f.at));
+    const wait = f.k === 'entry' || f.k === 'show' ? 0 : f.xp || f.booked ? XP_WAIT : 0;
+    rows.push({ x: f, start: s, wait, end: s + wait + f.d, walk: w, pin: true, leaveBy: toMin(f.at) - w - (f.k === 'show' ? 15 : 5) });
+    placed.add(f.id); t = s + wait + f.d; at = f.z;
+  };
+  for (const x of flex) {
+    if (x.after && pins.some((f) => f.id === x.after && !placed.has(f.id))) { while (!placed.has(x.after)) placePin(nextPin()); }
+    let w; let wait; let start; let end;
+    const calc = () => {
+      w = walk(P, at, x.z);
+      wait = waitFor(x, waits, t + w, now, factor);
+      start = Math.max(t + w, toMin(x.from) ?? 0, toMin(x.at) ?? 0);
+      end = start + wait + x.d;
+    };
+    calc();
+    let f = nextPin();
+    while (f && end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) > toMin(f.at)) { placePin(f); calc(); f = nextPin(); }
+    const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && start - now < 30;
+    rows.push({ x, start, wait, end, walk: w, typed });
+    t = end; at = x.z;
+  }
+  while (nextPin()) placePin(nextPin());
+  const stop = toMin(day.leave || day.close) || 1320;
+  rows.forEach((r) => { r.late = r.start >= stop; });
+  return rows;
+}
+
 /* ---------- screen ---------- */
+let openPlan = '';
+let drag = null;
+export const parkBusy = () => !!drag;
+
 let open = '';        // the list row being edited
 let waitOpen = '';    // the ride whose wait chips are showing
 let adding = false;
@@ -257,6 +312,10 @@ export function parkScreen(ctx, arg) {
   const leaveBy = fixed ? toMin(fixed.at) - walk(P, here, fixed.z) - (fixed.k === 'show' ? 15 : 5) : null;
   const goNow = fixed && (leaveBy - now <= 10 || !best.length);
   const sim = simulate(P, day, items, waits, now, here, factor);
+  let saved = [];
+  try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
+  const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
+  const rows = planInOrder(P, day, items, waits, now, here, factor, order);
   const zone = (z) => P.zones[z] || ['Somewhere', '📍'];
   const doneN = items.filter((x) => x.st === 'done').length;
 
@@ -318,6 +377,36 @@ export function parkScreen(ctx, arg) {
     ? `<div class="pplan gap"><span class="pt">${esc(clock(s.start))}</span><span class="grow"><b>Free time</b><small>Snack, shops or toilets${s.where === 'the next thing' ? '' : `, then head to ${esc(s.where)}`}</small></span></div>`
     : `<div class="pplan${s.fixed ? ' fixed' : ''}"><span class="pt">${esc(clock(s.start))}</span><span class="grow"><b>${KIND[s.x.k]} ${esc(s.x.t)}</b><small>${esc(zone(s.x.z)[0])}${s.wait ? ` · wait ~${s.wait} min` : ''}${s.x.xp ? ' · Express' : ''}${s.x.booked ? ' · booked' : ''}</small></span></div>`).join('');
 
+  const waitChips = (x) => `<div class="pwait-chips" style="padding:0">${[5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180].map((m) => `<button type="button" class="chip" data-pwait="${x.id}|${m}">${m}</button>`).join('')}<button type="button" class="chip quiet" data-pwait="${x.id}|999">Closed</button></div>`;
+  const planEditor = (x) => `<div class="pedit">
+      ${x.note ? `<p class="sub">${esc(x.note)}</p>` : ''}
+      ${x.k === 'ride' && !x.xp && !x.booked ? `<p class="pedit-l">Wait now (minutes)${waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH ? ` · ${waits[x.id].m >= 900 ? 'closed' : `${waits[x.id].m} min`} ${esc(ago(waits[x.id].at))}` : ''}</p>${waitChips(x)}` : ''}
+      <div class="pedit-row">
+        <button type="button" class="chip" data-pdone="${x.id}">✓ Done</button><button type="button" class="chip" data-pskip="${x.id}">Skip</button>
+        ${PRI.map(([k, l]) => `<button type="button" class="chip${x.p === k ? ' on' : ''}" aria-pressed="${x.p === k}" data-ppri="${x.id}|${k}">${l}</button>`).join('')}
+      </div>
+      <label class="pedit-row"><span>Set time</span><input type="time" class="text-input ptime" data-ptime="${x.id}" value="${esc(x.at)}"> ${x.at ? `<button type="button" class="chip quiet" data-ptime-clear="${x.id}">No set time</button>` : ''}</label>
+    </div>`;
+  const firstPin = rows.find((r) => r.pin);
+  const planHtml = rows.map((r, i) => {
+    const x = r.x;
+    const next = i === 0;
+    const sub = [zone(x.z)[0], x.k === 'show' ? 'be there 15 min early' : r.wait && !x.booked ? `wait ~${r.wait} min${x.xp ? ' Express' : r.typed ? '' : ' (guess)'}` : '', x.booked ? 'booked' : ''].filter(Boolean).join(' · ');
+    return `<div class="prow2${r.pin ? ' pin' : ''}${next ? ' next' : ''}${r.late ? ' late' : ''}" data-row="${x.id}"${r.pin ? '' : ' data-flex="1"'}>
+      <div class="prow2-top">
+        <button type="button" class="prow2-main" data-popenplan="${x.id}" aria-expanded="${openPlan === x.id}">
+          <span class="pt">${esc(clock(r.start))}</span>
+          <span class="grow">${next ? '<i class="pnext-tag">Next</i>' : ''}<b>${KIND[x.k]} ${esc(x.t)}</b><small>${esc(sub)}</small>${r.pin && r === firstPin && r.leaveBy - now < 90 ? `<small class="pleave">Leave by ${esc(clock(r.leaveBy))}</small>` : ''}</span>
+        </button>
+        ${r.pin ? '<span class="ppin" title="Set time">📌</span>' : `<span class="pgrip" data-grip="${x.id}" role="button" aria-label="Drag to move ${esc(x.t)}">≡</span>`}
+      </div>
+      ${next ? `<div class="pnext-btns2"><button type="button" class="pbtn2 ok" data-pdone="${x.id}">✓ Done</button><button type="button" class="pbtn2" data-pskip="${x.id}">Skip</button></div>` : ''}
+      ${openPlan === x.id ? planEditor(x) : ''}
+    </div>`;
+  }).join('');
+  const doneList = items.filter((x) => x.st === 'done');
+  const lateN = rows.filter((r) => r.late).length;
+
   const listRows = PRI.map(([p, label]) => {
     const rows = items.filter((x) => x.p === p).sort((a, b) => (a.st ? 1 : 0) - (b.st ? 1 : 0) || (toMin(a.at) ?? 9999) - (toMin(b.at) ?? 9999));
     if (!rows.length) return '';
@@ -360,15 +449,16 @@ export function parkScreen(ctx, arg) {
       <h1>${esc(day.name || P.name)}</h1>
       <p class="lead">${preview ? `Preview from opening time, ${esc(clock(opens))}. On the day it uses the real time.` : `It's ${esc(clock(real))}. ${factor > 1.15 ? 'Busier than usual.' : factor < 0.85 ? 'Quieter than usual.' : ''}`}</p>
     </header>
-    <div class="section" style="padding-top:0"><p class="section-title" style="font-size:16px">We're at</p>${zones}</div>
-    <div class="section" style="padding-top:4px">${nextCard}</div>
-    ${fixedLine}
-    ${alts}
-    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">See a wait on a sign or in the USJ app? Tap the ride and type it in. Everyone's plan updates.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
-    <div class="section"><p class="section-title">Rest of the day (best guess)</p>
-      <div class="card pplans">${planRows || '<p class="empty" style="padding:14px">Nothing left on the list.</p>'}</div>
-      ${sim.missed.length ? `<p class="sub pmissed">Might not fit: ${sim.missed.map((x) => esc(x.t)).join(', ')}. Mark something Maybe or Skip to make room.</p>` : ''}
+    <div class="section" style="padding-top:0">
+      <p class="section-title">Our plan</p>
+      <p class="sub" style="margin:-4px 0 10px">Drag ≡ to move a ride up or down. 📌 has a set time and stays put. Tap a ride for wait time, done or skip.</p>
+      <div class="pplan2" id="pplan2">${planHtml || '<p class="empty">All done! 🎉</p>'}</div>
+      ${lateN ? `<p class="sub pmissed">The last ${lateN === 1 ? 'one goes' : `${lateN} go`} past our leave time (${esc(clock(toMin(day.leave || day.close) || 1290))}). Skip something or move it to Maybe.</p>` : ''}
+      ${doneList.length ? `<p class="sub pdone">✅ Done: ${doneList.map((x) => esc(x.t)).join(', ')}</p>` : ''}
+      ${saved.length ? '<button class="btn light" type="button" data-preplan="1">🔄 Re-plan for me (best order)</button>' : ''}
     </div>
+    <div class="section"><p class="section-title" style="font-size:16px">We're at</p>${zones}</div>
+    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Add them as you see them on signs or the USJ app; until then the plan guesses.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
     <div class="section"><p class="section-title">Our list</p><p class="sub" style="margin:-4px 0 6px">Tap one to change it: Must do, a set time, Express, done or skip.</p>${listRows}${addForm}</div>
     <div class="section">
       <button class="btn light" type="button" data-pclaude="${date}">💬 Copy for Claude</button>
@@ -401,11 +491,13 @@ export function wirePark(app, ctx) {
   app.addEventListener('click', (e) => {
     const date = dateNow();
     if (!date) return;
-    const t = e.target.closest('[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
+    const t = e.target.closest('[data-popenplan],[data-preplan],[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
     if (!t) return;
     const d = t.dataset;
     const me = S.me() || '';
-    if (d.pdone) { const x = find(date, d.pdone); if (x) { save(date, x, { st: 'done' }); S.setParkMeta(date, 'here', x.z); } open = ''; }
+    if (d.popenplan) openPlan = openPlan === d.popenplan ? '' : d.popenplan;
+    else if (d.preplan) S.setParkMeta(date, 'order', '');
+    else if (d.pdone) { const x = find(date, d.pdone); if (x) { save(date, x, { st: 'done' }); S.setParkMeta(date, 'here', x.z); } open = ''; }
     else if (d.pskip) { const x = find(date, d.pskip); if (x) save(date, x, { st: 'skip' }); open = ''; }
     else if (d.pundo) { const x = find(date, d.pundo); if (x) save(date, x, { st: '' }); }
     else if (d.psnooze) { snooze[d.psnooze] = Date.now() + 20 * 60000; }
@@ -453,12 +545,55 @@ export function wirePark(app, ctx) {
     adding = false;
     ctxRef.render();
   });
+  // Drag ≡ to change the order. Rows move as the finger passes their middle.
+  app.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('[data-grip]');
+    if (!g || !dateNow()) return;
+    e.preventDefault();
+    const row = g.closest('.prow2');
+    drag = { row, list: row.parentElement, y: e.clientY, date: dateNow() };
+    try { g.setPointerCapture(e.pointerId); } catch { /* old browser */ }
+    row.classList.add('dragging');
+  });
+  app.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    const dy = e.clientY - drag.y;
+    drag.row.style.transform = `translateY(${dy}px)`;
+    const box = drag.row.getBoundingClientRect();
+    const mid = box.top + box.height / 2;
+    const others = [...drag.list.children].filter((r) => r !== drag.row && r.classList.contains('prow2'));
+    const before = others.find((r) => { const b = r.getBoundingClientRect(); return mid < b.top + b.height / 2; });
+    const cur = drag.row.nextElementSibling;
+    if (before !== cur && !(before === undefined && cur === null)) {
+      const oldTop = drag.row.getBoundingClientRect().top - dy;
+      if (before) drag.list.insertBefore(drag.row, before); else drag.list.appendChild(drag.row);
+      const newTop = drag.row.getBoundingClientRect().top - dy;
+      drag.y += newTop - oldTop;
+      drag.row.style.transform = `translateY(${e.clientY - drag.y}px)`;
+    }
+    if (e.clientY < 80) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 120) window.scrollBy(0, 12);
+  }, { passive: false });
+  const endDrag = () => {
+    if (!drag) return;
+    const ids = [...drag.list.querySelectorAll('.prow2[data-flex]')].map((r) => r.dataset.row);
+    const { date } = drag;
+    drag.row.style.transform = '';
+    drag.row.classList.remove('dragging');
+    drag = null;
+    S.setParkMeta(date, 'order', JSON.stringify(ids));
+    const y = window.scrollY;
+    ctxRef.render();
+    window.scrollTo(0, y);
+  };
+  app.addEventListener('pointerup', endDrag);
+  app.addEventListener('pointercancel', endDrag);
   // Keep "now" fresh while the screen is open.
   setInterval(() => {
     if (!dateNow() || document.visibilityState !== 'visible') return;
     const a = document.activeElement;
     if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
-    if (adding) return;
+    if (adding || drag) return;
     const y = window.scrollY;
     ctxRef.render();
     window.scrollTo(0, y);

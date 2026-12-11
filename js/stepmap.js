@@ -8,12 +8,12 @@ const px = (lat, lon, z) => {
 };
 
 // pts: [[lat, lon], ...] route in order. pins: [{ ll: [lat, lon], label, end }].
-export function drawStepMap(el, { pts, pins, mode }) {
+export function drawStepMap(el, { pts, pins, mode, zoom }) {
   const W = el.clientWidth || 340;
   const H = el.clientHeight || 260;
   const all = [...pts, ...pins.map((p) => p.ll)];
-  let z = 18;
-  for (; z > 3; z--) {
+  let z = zoom || 18;
+  for (; z > 3 && !zoom; z--) {
     const xy = all.map(([a, b]) => px(a, b, z));
     const w = Math.max(...xy.map((p) => p[0])) - Math.min(...xy.map((p) => p[0]));
     const h = Math.max(...xy.map((p) => p[1])) - Math.min(...xy.map((p) => p[1]));
@@ -32,7 +32,7 @@ export function drawStepMap(el, { pts, pins, mode }) {
   }
   const at = ([a, b]) => { const [x, y] = px(a, b, z); return [x - x0, y - y0]; };
   const line = pts.map(at).map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
-  const colour = mode === 'walk' ? '#E8473C' : '#1E6FD9';
+  const colour = mode === 'walk' ? '#E8473C' : mode === 'car' ? '#F08A24' : '#1E6FD9';
   const route = pts.length > 1 ? `<polyline points="${line}" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><polyline points="${line}" fill="none" stroke="${colour}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${mode === 'walk' ? ' stroke-dasharray="2 9"' : ''}/>` : '';
   // Labels: start and end first, then stations on the way only where there is room.
   const boxes = [];

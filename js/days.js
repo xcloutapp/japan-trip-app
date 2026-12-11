@@ -66,7 +66,7 @@ const placeLabel = (T, world, key) => {
 };
 
 export function daysScreen(ctx, arg) {
-  const { T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today } = ctx;
+  const { T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps } = ctx;
   const all = (T.days || []).map((x) => x.date);
   const t = today();
   const date = all.includes(arg) ? arg : all.includes(t) ? t : all[0];
@@ -101,20 +101,22 @@ export function daysScreen(ctx, arg) {
     <div class="section" style="padding-top:4px">
       <p class="eyebrow">Day ${n} of ${all.length} · ${esc(fmt(date))}</p>
       <h2 class="day-title">${esc(info.title)}</h2>
+    </div>
+    ${info.js.length ? '' : `<div class="section"><div class="note note-blue" style="margin:0"><div><p class="title">Nothing booked today</p><p>A free day in ${esc(info.city)}. Add your ideas below.</p></div></div></div>`}
+    ${daySteps(date)}
+    <div class="section"><div class="stack tight">
+      ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
+      ${bd ? `<a class="card card-link pad row" href="#/bagday/${bd.id}"><span class="bag-ic">${bagIcon}</span><span class="grow"><span class="title" style="display:block;font-size:16px">${esc(bagLabel || 'Bags')}</span><span class="sub" style="display:block">${esc(bd.text)}</span></span>${I.chevron()}</a>` : ''}
+    </div></div>
+    ${info.places.length ? `<div class="section"><p class="section-title">Big things today</p><div class="stack">${info.places.map(placeCard).join('')}</div></div>` : ''}
+    <div class="section">${tonight}</div>
+    ${plansBlock(ctx, date)}
+    <div class="section"><p class="section-title">Maps</p>
       <div class="dmap wide${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? '' : ' tall'}" data-wide><p class="dmap-label">${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? 'Where in Japan' : 'Where in the world'}</p></div>
       ${closeUps}
       <div class="dmap-key"><span><i class="here-dot"></i>Where we are</span><span><i class="k-thick"></i>With suitcases</span><span><i class="k-dash"></i>Backpacks only</span></div>
       <a class="small-link" href="#/map">Open the zoomable trip map ${I.chevron(14)}</a>
     </div>
-    <div class="section">${tonight}</div>
-    ${info.js.length ? `<div class="section"><p class="section-title">Getting around</p><div class="stack">${info.js.map(journeyCard).join('')}</div></div>`
-      : `<div class="section"><div class="note note-blue" style="margin:0"><div><p class="title">Nothing booked today</p><p>A free day in ${esc(info.city)}. Add your ideas below.</p></div></div></div>`}
-    ${info.places.length ? `<div class="section"><p class="section-title">Big things today</p><div class="stack">${info.places.map(placeCard).join('')}</div></div>` : ''}
-    <div class="section"><div class="stack tight">
-      ${bd ? `<a class="card card-link pad row" href="#/bagday/${bd.id}"><span class="bag-ic">${bagIcon}</span><span class="grow"><span class="title" style="display:block;font-size:16px">${esc(bagLabel || 'Bags')}</span><span class="sub" style="display:block">${esc(bd.text)}</span></span>${I.chevron()}</a>` : ''}
-      ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
-    </div></div>
-    ${plansBlock(ctx, date)}
     <div class="section"><p class="section-title">The whole trip</p><div class="list">
       <a class="lrow" href="#/trip"><span class="lthumb doc-ic">${I.bulletTrain(30)}</span><span class="grow"><b>Getting around</b><small>Every train, van, bus and flight</small></span>${I.chevron(16)}</a>
       <a class="lrow" href="#/hotels"><span class="lthumb doc-ic">${I.hotel(28)}</span><span class="grow"><b>Hotels</b><small>Where we sleep each night</small></span>${I.chevron(16)}</a>

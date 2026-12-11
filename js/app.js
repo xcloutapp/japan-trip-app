@@ -990,6 +990,8 @@ const unreadIn = (key) => { const me = S.me(); const s = seen(key); return S.mes
 const myChats = () => (S.me() ? S.myChats(S.me()) : []);
 const unread = () => unreadIn(null) + myChats().reduce((n, c) => n + unreadIn(c.key), 0);
 let pickedMsg = null; // the message tapped to show delete and who has seen it
+let reactMsg = null; // the message double-tapped to show the emoji choices
+let lastTap = { id: null, at: 0 };
 let picking = null; // names ticked on the New chat screen
 const seenBy = (m) => { const at = S.seenAt(); const who = m.chat ? chatPeople(m.chat) : NAMES(); return who.filter((n) => n !== m.from && (at[S.seenField(n, m.chat)] || 0) >= m.at); };
 function seenLine(m) {
@@ -1060,20 +1062,46 @@ function chat(arg) {
     const picked = pickedMsg === m.id;
     const words = textOf(m);
     const name = group && !mine && firstOfRun ? `<p class="im-name" style="color:${nameColour(m.from)}">${esc(m.from)}</p>` : '';
-    const tools = picked ? `<div class="im-tools${mine ? ' mine' : ''}"><span>${timeStr(m.at)}${mine ? ` · ${seenLine(m)}` : ''}</span>${canDelete(m) ? `<button type="button" class="chip" data-unmsg="${esc(m.id)}">🗑 Delete</button>` : ''}</div>` : '';
+    const re = Object.entries(m.re || {}).filter(([, e]) => e);
+    const reWho = re.length ? `<span class="im-rewho">${re.map(([n, e]) => `${e} ${esc(n === me ? 'You' : n)}`).join(' · ')}</span>` : '';
+    const tools = picked ? `<div class="im-tools${mine ? ' mine' : ''}"><span>${timeStr(m.at)}${mine ? ` · ${seenLine(m)}` : ''}</span>${reWho}<button type="button" class="chip soft" data-reactopen="${esc(m.id)}">😀 React</button>${words && words !== S.PIC_TEXT ? `<button type="button" class="chip soft" data-copy="${esc(words)}">Copy</button>` : ''}${canDelete(m) ? `<button type="button" class="chip" data-unmsg="${esc(m.id)}">🗑 Delete</button>` : ''}</div>` : '';
+    const counts = {};
+    re.forEach(([, e]) => { counts[e] = (counts[e] || 0) + 1; });
+    const badge = re.length ? `<span class="im-re" aria-label="Reactions">${Object.entries(counts).map(([e, n]) => `${e}${n > 1 ? `<small>${n}</small>` : ''}`).join('')}</span>` : '';
+    const pickRow = reactMsg === m.id ? `<div class="im-react${mine ? ' mine' : ''}" role="group" aria-label="React with an emoji">${S.REACTIONS.map((e) => `<button type="button" data-react="${esc(m.id)}|${e}"${(m.re || {})[me] === e ? ' class="on"' : ''}>${e}</button>`).join('')}</div>` : '';
     const status = mine && m === lastMine && !picked ? `<p class="im-status">${seenBy(m).length ? (group ? seenLine(m).replace(/<[^>]+>|✓/g, '').trim() : 'Read') : 'Delivered'}</p>` : '';
-    return `${sep}${name}<div class="im-b${mine ? ' mine' : ''}${lastOfRun ? ' tail' : ''}${picked ? ' picked' : ''}${m.pic ? ' has-pic' : ''}" data-msg="${esc(m.id)}">${m.pic ? `<button type="button" class="msg-pic" data-mpic="${esc(m.id)}" aria-label="Show the picture full screen"><img data-thumb="${esc(m.id)}" alt="Picture from ${esc(m.from)}"></button>` : ''}${m.pic && words === S.PIC_TEXT ? '' : `<p>${esc(words)}</p>`}</div>${tools}${status}`;
+    return `${sep}${name}${pickRow}<div class="im-b${mine ? ' mine' : ''}${lastOfRun ? ' tail' : ''}${picked ? ' picked' : ''}${m.pic ? ' has-pic' : ''}${re.length ? ' has-re' : ''}" data-msg="${esc(m.id)}">${badge}${m.pic ? `<button type="button" class="msg-pic" data-mpic="${esc(m.id)}" aria-label="Show the picture full screen"><img data-thumb="${esc(m.id)}"${thumbCache.has(m.id) ? ` src="${thumbCache.get(m.id)}"` : ''} alt="Picture from ${esc(m.from)}"></button>` : ''}${m.pic && words === S.PIC_TEXT ? '' : `<p>${esc(words)}</p>`}</div>${tools}${status}`;
   }).join('');
   const sub = key ? `🔒 Only ${esc(andList([...others, 'you']))}` : `${NAMES().length} people`;
   return `<div class="screen chat-screen im-chat">
     <header class="im-bar"><a class="im-back" href="#/chat" aria-label="All messages">${I.back(24)}${elsewhere ? `<b>${elsewhere}</b>` : ''}</a><div class="im-who">${avatar(key || 'family', 40)}<b>${esc(key ? chatName(key) : 'Everyone')}</b><small>${sub}</small></div><span class="im-back-space"></span></header>
     <div class="im-msgs">${rows || `<p class="empty">${key ? `Only ${esc(andList(others))} will see what you send here.` : 'No messages yet. Say hello!'}</p>`}</div>
-    ${S.status() !== 'ok' || S.waiting() ? syncLine(key) : ''}
+    <div class="im-sync">${S.status() !== 'ok' || S.waiting() ? syncLine(key) : ''}</div>
     <form class="chat-form im-form" id="chatform" data-chat="${key || ''}"><label class="pic-btn" aria-label="Send a picture">${I.camera(24)}<input type="file" accept="image/*" multiple data-msgpic hidden></label><textarea name="text" rows="1" placeholder="Message" maxlength="1000" required></textarea><button type="submit" class="im-send" aria-label="Send">${I.sendUp(20)}</button></form>
   </div>`;
 }
 // Who a private message goes to, and the group's name if it has one.
 const chatInfo = (key) => (key ? { key, to: chatPeople(key), name: (() => { const n = chatName(key); return n === andList(chatPeople(key).filter((x) => x !== S.me())) ? '' : n; })() } : null);
+// A conversation stays at its newest message (like iPhone Messages) unless you scroll up to read.
+let chatPinned = true;
+const inConvo = () => { const [, n, a] = (location.hash || '').split('/'); return n === 'chat' && !!a && a !== 'new'; };
+const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight);
+function keepAtBottom() { if (chatPinned && inConvo()) toBottom(); }
+window.addEventListener('scroll', () => { if (inConvo()) chatPinned = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 120; }, { passive: true });
+if ('ResizeObserver' in window) new ResizeObserver(keepAtBottom).observe(app);
+// Update just the messages, leaving the typing box alone, so the keyboard stays up and nothing flickers.
+function patchChat() {
+  if (!inConvo() || !app.querySelector('#chatform')) return false;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = chat(location.hash.split('/')[2]);
+  const parts = ['.im-bar', '.im-msgs', '.im-sync'].map((sel) => [app.querySelector(sel), tmp.querySelector(sel)]);
+  if (parts.some(([a, b]) => !a || !b)) return false;
+  parts.forEach(([a, b]) => a.replaceWith(b));
+  hydrateThumbs();
+  keepAtBottom();
+  return true;
+}
+const redrawChat = () => { if (!patchChat()) render(); };
 // Start a private chat: tick one person, or a few for a small group.
 function newChat() {
   const me = S.me();
@@ -1170,7 +1198,9 @@ async function hydrateThumbs() {
     const m = S.myMessage(id);
     if (!m || !m.pic) continue;
     try {
+      if (img.getAttribute('src')) continue;
       if (!thumbCache.has(id)) thumbCache.set(id, URL.createObjectURL(await openSealed(T, m.pic)));
+      img.addEventListener('load', keepAtBottom, { once: true });
       img.src = thumbCache.get(id);
     } catch { img.alt = 'Could not open this picture.'; }
   }
@@ -1354,6 +1384,16 @@ function dinner(arg) {
 }
 
 /* ---------- settings ---------- */
+// Parents see whether the alert sender on Google's servers has the latest update (private chats
+// only alert the people in them, and messages open instantly from an alert).
+const SENDER_NOW = '2026-12-11';
+async function checkSender() {
+  const el = document.getElementById('sender-check');
+  if (!el) return;
+  const v = await S.senderVersion();
+  if (v === undefined) return;
+  el.textContent = v && v >= SENDER_NOW ? '✓ Alert sender is up to date.' : '⚠️ Alert sender needs updating (Steve: run the Cloud Shell update). Until then everyone gets an alert for private messages.';
+}
 function settings() {
   const me = S.me();
   const p = S.pushPrefs();
@@ -1361,7 +1401,8 @@ function settings() {
   return `<div class="screen">
     ${header('Settings', 'For this phone, plus the family checklists.', 'var(--ink)')}
     <div class="section"><p class="section-title">Notifications</p>
-      ${pushOn() ? `<div class="card">${sw('remind', 'Morning reminders', '10 minutes before each morning plan time')}${sw('chat', 'Message alerts', 'When someone sends a family message')}</div>` : remindCard().replace('class="note', 'class="note flush')}
+      ${pushOn() ? `<div class="card">${sw('remind', 'Morning reminders', '10 minutes before each morning plan time')}${sw('chat', 'Message alerts', 'Family messages, and private chats you are in')}</div>` : remindCard().replace('class="note', 'class="note flush')}
+      ${S.parent() ? '<p class="sub" id="sender-check" style="margin:8px 4px 0"></p>' : ''}
     </div>
     <div class="section"><p class="section-title">Family</p><div class="stack tight">
       <a class="card card-link" href="#/mornings">${I.clock(36)}<span class="grow"><span class="title" style="display:block">Morning plans</span><span class="sub" style="display:block">Wake-up, bags and lobby times for each big morning</span></span>${I.chevron()}</a>
@@ -1747,25 +1788,28 @@ function render() {
   hydrateWeather();
   if (name === 'chat') hydrateThumbs();
   if (name === 'passports') loadPassports();
+  if (name === 'settings') checkSender();
   if (name === 'money') wireMoney(app);
   if (name === 'map') wireMap(app, mapCtx());
   if (name === 'days') wireDays(app, daysCtx());
   if (name === 'budget') wireBudget(app, budgetCtx());
-  if (name === 'chat' && arg && arg !== 'new') requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+  if (inConvo() && chatPinned) { toBottom(); requestAnimationFrame(toBottom); }
 }
 
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
-  const t = e.target.closest('[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic],[data-pick],[data-pickset]');
-  if (!t) return;
+  const t = e.target.closest('[data-react],[data-reactopen],[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic],[data-pick],[data-pickset]');
+  if (!t) { if (reactMsg) { reactMsg = null; redrawChat(); } return; }
   const act = t.dataset.act;
+  if (t.dataset.react) { const [id, emoji] = t.dataset.react.split('|'); reactMsg = null; S.react(id, emoji); redrawChat(); return; }
+  if (t.dataset.reactopen) { reactMsg = t.dataset.reactopen; pickedMsg = null; redrawChat(); return; }
   if (t.dataset.me) { S.setMe(t.dataset.me); if (location.hash === '#/me') location.hash = '#/home'; else render(); return; }
   if (t.dataset.pick) { const n = t.dataset.pick; if (picking.has(n)) picking.delete(n); else picking.add(n); render(); return; }
   if (t.dataset.pickset) { picking = new Set(t.dataset.pickset.split('|')); render(); return; }
   if (t.dataset.planin) { S.togglePlanIn(t.dataset.planin); render(); return; }
   if (t.dataset.unmsg) {
     if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to delete'; return; }
-    S.removeMessage(t.dataset.unmsg); pickedMsg = null; render(); return;
+    S.removeMessage(t.dataset.unmsg); pickedMsg = null; redrawChat(); return;
   }
   if (t.dataset.mpic) {
     const id = t.dataset.mpic;
@@ -1783,7 +1827,18 @@ app.addEventListener('click', async (e) => {
     }
     return;
   }
-  if (t.dataset.msg) { pickedMsg = pickedMsg === t.dataset.msg ? null : t.dataset.msg; render(); return; }
+  if (t.dataset.msg) {
+    // Double-tap: emoji choices. One tap (after a moment, in case a second tap comes): time, seen and delete.
+    const id = t.dataset.msg;
+    clearTimeout(lastTap.timer);
+    if (lastTap.id === id && Date.now() - lastTap.at < 350) {
+      lastTap = { id: null, at: 0 };
+      reactMsg = id; pickedMsg = null; redrawChat();
+      return;
+    }
+    lastTap = { id, at: Date.now(), timer: setTimeout(() => { reactMsg = null; pickedMsg = pickedMsg === id ? null : id; redrawChat(); }, 300) };
+    return;
+  }
   if (t.dataset.unplan) {
     if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to remove'; return; }
     S.removePlan(t.dataset.unplan); render(); return;
@@ -1873,8 +1928,12 @@ app.addEventListener('submit', async (e) => {
   } else if (f.id === 'chatform') {
     const text = f.text.value.trim();
     if (!text) return;
+    f.text.value = '';
+    chatPinned = true;
+    reactMsg = null; pickedMsg = null;
     S.sendMessage(text, chatInfo(f.dataset.chat || null));
-    render();
+    redrawChat();
+    toBottom();
   } else if (f.id === 'newchatform') {
     if (!picking || !picking.size) return;
     const key = chatKey([S.me(), ...picking]);
@@ -1928,18 +1987,30 @@ let redrawLater = false;
 const typing = () => { const a = document.activeElement; return !!(a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio'); };
 function redraw() {
   const name = (location.hash || '#/home').split('/')[1] || 'home';
+  // In a conversation, new messages show straight away, even while you're typing.
+  if (!editing && patchChat()) { redrawLater = false; return; }
   if (editing || QUIET.includes(name) || document.querySelector('.sheet') || typing()) { redrawLater = true; return; }
   redrawLater = false;
   render();
 }
 app.addEventListener('focusout', () => { if (redrawLater) setTimeout(redraw, 400); });
+// Tapping Send keeps the keyboard up, like iPhone Messages.
+['pointerdown', 'mousedown'].forEach((ev) => app.addEventListener(ev, (e) => { if (e.target.closest('.im-send')) e.preventDefault(); }));
 
 async function start() {
   if (!started) {
     S.onChange(redraw);
     await S.start(T);
     track();
-    window.addEventListener('hashchange', () => { editing = null; track(); render(); window.scrollTo(0, 0); S.sync(); });
+    window.addEventListener('hashchange', () => {
+      editing = null; track();
+      if (inConvo()) { chatPinned = true; pickedMsg = null; reactMsg = null; }
+      render();
+      if (!inConvo()) window.scrollTo(0, 0);
+      S.sync();
+    });
+    // Tapping a message alert while the app is open: go straight to that chat, no reload.
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) location.hash = e.data.go; });
     started = true;
   }
   render();

@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612082033';
+const VERSION = '202612110728';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -121,22 +121,71 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// The phone's own little database (the same one the app uses), to hand over messages that
+// arrived with an alert, so they show the moment the app opens.
+function kv(fn) {
+  return new Promise((resolve) => {
+    const req = indexedDB.open('japan-trip', 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id', autoIncrement: true }).createIndex('item', 'item');
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    req.onsuccess = () => {
+      const tx = req.result.transaction('kv', 'readwrite');
+      fn(tx.objectStore('kv'));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    };
+    req.onerror = () => resolve();
+  });
+}
+const keepMessage = (msg) => kv((s) => {
+  const r = s.get('pushed');
+  r.onsuccess = () => s.put([...(r.result || []).slice(-40), msg], 'pushed');
+});
+
 // Reminders and message alerts sent by the family's reminder sender.
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Japan 2026', {
+  const show = self.registration.showNotification(d.title || 'Japan 2026', {
     body: d.body || '', tag: d.tag, icon: 'img/icons/icon-192.png', data: { url: d.url || '#/home' }
-  }));
+  });
+  e.waitUntil(Promise.all([show, d.msg && d.msg.id ? keepMessage(d.msg) : null,
+    // If the app is open, tell it to check for the new message straight away.
+    self.clients.matchAll({ type: 'window' }).then((list) => list.forEach((c) => c.postMessage({ pushed: true })))]));
 });
+// Tapping an alert: if the app is already open, just switch screens (no reload); otherwise open it.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL(`./${(e.notification.data && e.notification.data.url) || ''}`, self.registration.scope).href;
+  const hash = (e.notification.data && e.notification.data.url) || '';
+  const url = new URL(`./${hash}`, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    if (list[0]) return list[0].navigate(url).then((c) => (c || list[0]).focus());
+    const c = list.find((x) => x.url.startsWith(self.registration.scope)) || list[0];
+    if (c) {
+      c.postMessage({ go: hash });
+      return c.focus().catch(() => c.navigate(url));
+    }
     return self.clients.openWindow(url);
   }));
 });
+
+// Network first, but don't keep someone waiting on a slow phone signal: after a short wait,
+// use the copy saved on the phone (the network answer still updates it for next time).
+function fresh(req, key, wait) {
+  const net = fetch(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
+    return res;
+  });
+  const saved = new Promise((resolve) => setTimeout(() => caches.match(key, { ignoreSearch: true }).then(resolve), wait));
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const win = (r) => { if (!done && r) { done = true; resolve(r); } };
+    net.then(win, () => caches.match(key, { ignoreSearch: true }).then((r) => (r ? win(r) : done || reject(new Error('offline')))));
+    saved.then(win);
+  });
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -146,13 +195,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.includes('/classic/')) return;
   // Trip details and the page itself: try the internet first so changes arrive, else use the saved copy.
   if (req.mode === 'navigate' || url.pathname.endsWith('/data/trip.enc.json')) {
-    e.respondWith(
-      fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req.mode === 'navigate' ? './' : req, copy));
-        return res;
-      }).catch(() => caches.match(req.mode === 'navigate' ? './' : req, { ignoreSearch: true }))
-    );
+    e.respondWith(fresh(req, req.mode === 'navigate' ? './' : req, 1500));
     return;
   }
   // Everything else (pictures, fonts, code): use the saved copy, fetch and save if missing.

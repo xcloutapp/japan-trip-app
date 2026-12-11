@@ -1,5 +1,7 @@
 // The trip details are stored locked (encrypted) so the public website shows nothing private.
 // The family code unlocks them on the phone. The code is remembered on that phone only.
+import { kvGet, kvSet } from './store.js';
+
 const KEY = 'familyCode';
 
 export const normalise = (c) => String(c || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -9,6 +11,7 @@ export function savedCode() {
 }
 export function forgetCode() {
   try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+  kvSet('tripKey', null);
 }
 
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -56,17 +59,27 @@ export async function unlock(rawCode, remember) {
   } catch {
     throw new Error('offline');
   }
-  const enc = new TextEncoder();
-  const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: fromB64(box.salt), iterations: box.iter, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
-  );
-  let plain;
-  try {
-    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data));
-  } catch {
-    throw new Error('wrong code');
+  // Turning the code into a key is slow on purpose (to stop guessing), so this phone keeps the
+  // finished key (it can't be read back out) and reuses it until the trip data or the code changes.
+  const tag = `${box.salt}|${box.iter}|${code}`;
+  const kept = await kvGet('tripKey');
+  let plain = null;
+  if (kept && kept.tag === tag && kept.key) {
+    try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, kept.key, fromB64(box.data)); } catch { plain = null; }
+  }
+  if (!plain) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: fromB64(box.salt), iterations: box.iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
+    );
+    try {
+      plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data));
+    } catch {
+      throw new Error('wrong code');
+    }
+    kvSet('tripKey', { tag, key });
   }
   if (remember) {
     try { localStorage.setItem(KEY, code); } catch { /* private mode */ }

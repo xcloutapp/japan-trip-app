@@ -896,3 +896,21 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .pic-add { cursor: pointer; }
 .pic-add input { display: block; margin-top: 8px; font-size: 14px; }
 .pic-preview { display: block; max-height: 30vh; margin: 10px auto 0; border-radius: 14px; }
+
+/* Day screen: steps for the day (journeys with their steps inline) */
+.ds-journey { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+.ds-head { display: flex; align-items: center; gap: 10px; padding: 12px; color: var(--ink); border-bottom: 1px solid var(--line); }
+.ds-head b { display: block; font-family: var(--head); font-size: 17px; }
+.ds-head small { display: block; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.ds-more { flex: none; display: flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 700; color: var(--blue); }
+.ds-steps { padding: 4px 12px 8px; }
+.ds-step { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ds-step:first-child { border-top: 0; }
+.ds-ico { flex: none; width: 36px; }
+.ds-time { font-size: 13px; font-weight: 800; color: var(--blue); }
+.ds-title { font-family: var(--head); font-weight: 700; font-size: 15px; margin-top: 1px; }
+.ds-detail { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 3px; }
+.ds-back { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); padding: 10px 0 2px; border-top: 1px solid var(--line); }
+.ds-back + .ds-step { border-top: 0; }
+.ds-tix { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; background: var(--red); color: #FFFFFF; font-weight: 700; font-size: 14px; border-radius: 10px; padding: 8px 12px; }
+.ds-tix svg { background: #FFFFFF; border-radius: 4px; }

@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612110751';
+const VERSION = '202612110806';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -105,6 +105,7 @@ const FILES = [
   "js/lock.js",
   "js/map.js",
   "js/money.js",
+  "js/park.js",
   "js/shared.js",
   "js/stepmap.js",
   "js/store.js",

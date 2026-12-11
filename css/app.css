@@ -978,3 +978,55 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .step-nav > * { flex: 1; }
 .step-nav .btn { margin-top: 0; min-height: 48px; font-size: 16px; }
 .sm-lab.small { font-size: 11px; font-weight: 700; fill: #4A5875; }
+
+/* ---------- park day planner ---------- */
+.park-ic { font-size: 34px; line-height: 1; }
+.park-entry { border: 2px solid var(--purple); }
+.pzones { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.pzones::-webkit-scrollbar { display: none; }
+.pzones .chip { flex: none; white-space: nowrap; }
+.pnext { background: var(--purple); color: #FFFFFF; border-radius: 22px; padding: 18px; }
+.pnext.go { background: var(--red); }
+.pnext-k { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.9; }
+.pnext-t { font-family: var(--head); font-size: 26px; font-weight: 900; line-height: 1.15; margin-top: 6px; }
+.pnext-s { font-size: 15px; margin-top: 8px; line-height: 1.4; }
+.pnext-why { font-size: 14px; margin-top: 8px; background: rgba(255,255,255,0.16); border-radius: 12px; padding: 8px 10px; line-height: 1.4; }
+.pnext-btns { display: flex; gap: 8px; margin-top: 14px; }
+.pbtn { flex: 1; min-height: 48px; border-radius: 24px; border: 2px solid rgba(255,255,255,0.7); background: transparent; color: #FFFFFF; font-weight: 800; font-size: 15px; }
+.pbtn.ok { background: #FFFFFF; color: var(--ink); border-color: #FFFFFF; flex: 1.4; }
+.prow { display: flex; align-items: center; gap: 10px; }
+.pwaits { overflow: hidden; }
+.pwait + .pwait { border-top: 1px solid var(--line); }
+.pwait-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; padding: 12px 14px; min-height: 56px; }
+.pwait-row b { display: block; font-size: 15px; }
+.pwait-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.pwait-n { flex: none; min-width: 48px; height: 40px; border-radius: 12px; background: #EEF3FA; color: var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 17px; }
+.pwait-n.fresh { background: var(--blue); color: #FFFFFF; }
+.pwait-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
+.pwait-chips .chip { min-width: 54px; }
+.pplans { padding: 6px 0; }
+.pplan { display: flex; gap: 12px; padding: 9px 14px; align-items: flex-start; }
+.pplan .pt { flex: none; width: 64px; font-weight: 800; font-size: 14px; color: var(--purple); padding-top: 1px; }
+.pplan b { display: block; font-size: 15px; }
+.pplan small { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
+.pplan.fixed .pt { color: var(--red); }
+.pplan.gap b { color: var(--muted); font-weight: 600; }
+.pmissed { margin-top: 8px; color: var(--red); }
+.plist-h { font-family: var(--head); font-weight: 800; font-size: 15px; margin: 14px 0 6px; color: var(--muted); }
+.plist-h span { font-weight: 600; }
+.pitem { background: var(--card); border-radius: 14px; margin-bottom: 8px; }
+.pitem-row { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; background: none; border: 0; padding: 12px 14px; }
+.pitem-k { font-size: 22px; line-height: 1.2; flex: none; }
+.pitem-row b { display: block; font-size: 16px; }
+.pitem-row small { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
+.pitem.is-done b, .pitem.is-skip b { text-decoration: line-through; color: var(--muted); }
+.ptags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.ptag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: #EEF3FA; color: var(--muted); }
+.ptag.booked { background: #FFE1DE; color: var(--red); }
+.ptag.time { background: #FFF3C4; color: #7A5A00; }
+.ptag.xp { background: #E7DDFB; color: var(--purple); }
+.pedit { padding: 0 14px 14px 48px; }
+.pedit-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.pedit-row > span { font-weight: 700; font-size: 14px; }
+.ptime { width: auto; margin-top: 0; min-height: 40px; }
+.padd .text-input { margin-top: 8px; }

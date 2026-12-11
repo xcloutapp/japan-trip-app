@@ -6,6 +6,7 @@ import * as Wx from './weather.js';
 import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
 import { daysScreen, wireDays, plansScreen } from './days.js';
+import { drawStepMap } from './stepmap.js';
 import { budgetScreen, wireBudget } from './budget.js';
 import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, addScreen, hydrateTix } from './addtix.js';
 import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
@@ -83,9 +84,12 @@ function daySteps(date) {
       return `${back}<div class="ds-step">
         <span class="ds-ico">${I.kindTile(s.kind, 36, true)}</span>
         <div class="grow">
-          ${s.time ? `<p class="ds-time">${esc(s.time)}</p>` : ''}
-          <p class="ds-title">${esc(s.title)}</p>
-          ${s.detail ? `<p class="ds-detail">${esc(s.detail)}</p>` : ''}
+          <a class="ds-open" href="#/step/${j.id}.${i}"><span class="grow">
+          ${s.time ? `<span class="ds-time">${esc(s.time)}</span>` : ''}
+          <span class="ds-title">${esc(s.title)}</span>
+          ${s.detail ? `<span class="ds-detail">${esc(s.detail)}</span>` : ''}
+          ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}</span>` : ''}
+          </span>${I.chevron(16)}</a>
           ${s.taxi ? taxiSlot(s.taxi) : ''}
           ${b && b.status === 'booked' && b.ticket ? `<a class="ds-tix" href="#/ticket/${b.ticket}">${I.qr(22)} Show ticket</a>` : ''}
         </div>
@@ -121,6 +125,62 @@ function daySteps(date) {
 
   return `${blocks.length ? `<div class="section"><p class="section-title">Steps for the day</p><div class="up-list">${blocks.map((b) => b.html).join('')}</div></div>` : ''}
     ${tix.length || vjw ? `<div class="section"><p class="section-title">Tickets and codes</p><div class="list">${tix.join('')}${vjw}</div></div>` : ''}`;
+}
+// One step of a journey, opened from a day or a journey: a street map with the way to go, how long it
+// takes, which line and platform, and buttons for turn-by-turn directions in Apple Maps or Google Maps.
+function stepPage(arg) {
+  const [jid, n] = String(arg || '').split('.');
+  const j = T.journeys.find((x) => x.id === jid);
+  const i = Number(n);
+  const s = j && j.steps[i];
+  if (!s) return notFound();
+  const g = s.go || null;
+  const b = s.booking && (j.bookings || []).find((x) => x.id === s.booking);
+  const prev = i > 0 ? `#/step/${j.id}.${i - 1}` : '';
+  const next = i < j.steps.length - 1 ? `#/step/${j.id}.${i + 1}` : '';
+  const ll = (p) => `${p[1]},${p[2]}`;
+  const dest = g && (g.to[3] || ll(g.to));
+  const apple = g ? `https://maps.apple.com/?saddr=${encodeURIComponent(ll(g.from))}&daddr=${encodeURIComponent(dest)}&dirflg=${g.mode === 'walk' ? 'w' : 'r'}` : `https://maps.apple.com/?q=${encodeURIComponent(s.title)}`;
+  const google = g ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ll(g.from))}&destination=${encodeURIComponent(dest)}&travelmode=${g.mode === 'walk' ? 'walking' : 'transit'}` : '';
+  return `<div class="screen step-screen">
+    <div class="plain-head"></div>
+    <div class="card lift overlap">
+      <p class="eyebrow">${fmt(j.date)} · ${esc(j.title)} · Step ${i + 1} of ${j.steps.length}</p>
+      <div class="row" style="gap:12px;margin-top:8px">${I.kindTile(s.kind, 52, true)}<div class="grow">${s.time ? `<p class="ds-time" style="font-size:15px">${esc(s.time)}</p>` : ''}<h1 style="font-size:22px">${esc(s.title)}</h1></div></div>
+      ${s.detail ? `<p class="sub" style="font-size:15px;margin-top:10px">${esc(s.detail)}</p>` : ''}
+    </div>
+    ${g ? `<div class="section">
+      <div class="step-map" data-stepmap="${esc(j.id)}.${i}"></div>
+      <div class="sm-key"><span><i class="sm-dot from"></i>${esc(g.from[0])}</span><span><i class="sm-dot to"></i>${esc(g.to[0])}</span></div>
+      ${g.time ? `<p class="step-time">${I.kindTile(g.mode === 'walk' ? 'walk' : s.kind, 30, true)}<span>${esc(g.time)}</span></p>` : ''}
+    </div>` : ''}
+    ${g && g.info && g.info.length ? `<div class="section"><div class="list step-info">${g.info.map(([k, v]) => `<div class="lrow"><span class="si-k">${esc(k)}</span><span class="grow si-v">${esc(v)}</span></div>`).join('')}</div></div>` : ''}
+    ${g && g.how && g.how.length ? `<div class="section"><p class="section-title">Exactly what to do</p><ol class="step-how">${g.how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol></div>` : ''}
+    ${s.taxi || (b && b.status === 'booked' && b.ticket) ? `<div class="section">${s.taxi ? taxiSlot(s.taxi) : ''}${b && b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : ''}</div>` : ''}
+    <div class="section"><div class="stack tight">
+      <a class="btn" href="${apple}" target="_blank" rel="noopener">${g ? (g.mode === 'walk' ? 'Walking directions' : 'Train directions') : 'Find it'} in Apple Maps ${I.external()}</a>
+      ${google ? `<a class="btn ghost" href="${google}" target="_blank" rel="noopener">Or in Google Maps ${I.external()}</a>` : ''}
+    </div>
+    ${g ? '<p class="small-print">Apple Maps and Google Maps show the live walk, every turn and the next trains.</p>' : ''}</div>
+    <div class="section"><div class="step-nav">
+      ${prev ? `<a class="btn ghost" href="${prev}">${I.back()} Step ${i}</a>` : '<span></span>'}
+      ${next ? `<a class="btn ghost" href="${next}">Step ${i + 2} ${I.chevron(14)}</a>` : `<a class="btn ghost" href="#/journey/${j.id}">Whole journey ${I.chevron(14)}</a>`}
+    </div></div>
+    <div class="end-space"></div>
+  </div>`;
+}
+function wireStep(root) {
+  const el = root.querySelector('[data-stepmap]');
+  if (!el) return;
+  const [jid, n] = el.dataset.stepmap.split('.');
+  const g = T.journeys.find((x) => x.id === jid).steps[Number(n)].go;
+  const from = [g.from[1], g.from[2]];
+  const to = [g.to[1], g.to[2]];
+  drawStepMap(el, {
+    mode: g.mode,
+    pts: [from, ...(g.via || []), to],
+    pins: [{ ll: from, label: esc(g.from[0]) }, ...(g.stops || []).map((p) => ({ ll: [p[1], p[2]], label: esc(p[0]), small: true })), { ll: to, label: esc(g.to[0]), end: true }]
+  });
 }
 const header = (title, lead, color, dark = false) => `
   <header class="bar plain">
@@ -361,9 +421,12 @@ function journey(id) {
     return `${homeBar}<div class="step">
       <div class="rail">${I.kindTile(s.kind, 60, true)}${i < j.steps.length - 1 ? '<div class="line"></div>' : ''}</div>
       <div class="body">
-        <p class="time">${esc(s.time)}</p>
-        <p class="title" style="margin-top:2px">${esc(s.title)}</p>
-        <p class="detail">${esc(s.detail)}</p>
+        <a class="step-open" href="#/step/${j.id}.${i}"><span class="grow">
+        <span class="time">${esc(s.time)}</span>
+        <span class="title" style="margin-top:2px">${esc(s.title)}</span>
+        <span class="detail">${esc(s.detail)}</span>
+        ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}</span>` : ''}
+        </span>${I.chevron(16)}</a>
         ${s.taxi ? taxiSlot(s.taxi) : ''}
         ${b ? (b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : `<div class="ticket-slot">${I.qr(40)}<p>Not booked yet. The booking number and QR code will show here once it is.</p></div>`) : ''}
       </div>
@@ -1852,7 +1915,7 @@ function render() {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, suica: suicaGuide, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
     place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg),
-    taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg)
+    taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg), step: () => stepPage(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
@@ -1869,6 +1932,7 @@ function render() {
   if (name === 'money') wireMoney(app);
   if (name === 'map') wireMap(app, mapCtx());
   if (name === 'days') wireDays(app, daysCtx());
+  if (name === 'step') wireStep(app);
   if (name === 'budget') wireBudget(app, budgetCtx());
   if (['ideas', 'place', 'days'].includes(name)) hydrateIdeas(app, ideasCtx());
   if (inConvo() && chatPinned) { toBottom(); requestAnimationFrame(toBottom); }

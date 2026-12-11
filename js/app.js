@@ -140,8 +140,11 @@ function stepPage(arg) {
   const next = i < j.steps.length - 1 ? `#/step/${j.id}.${i + 1}` : '';
   const ll = (p) => `${p[1]},${p[2]}`;
   const dest = g && (g.to[3] || ll(g.to));
-  const apple = g ? `https://maps.apple.com/?saddr=${encodeURIComponent(ll(g.from))}&daddr=${encodeURIComponent(dest)}&dirflg=${g.mode === 'walk' ? 'w' : 'r'}` : `https://maps.apple.com/?q=${encodeURIComponent(s.title)}`;
-  const google = g ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ll(g.from))}&destination=${encodeURIComponent(dest)}&travelmode=${g.mode === 'walk' ? 'walking' : 'transit'}` : '';
+  const fly = g && g.mode === 'car' ? ['d', 'driving'] : g && g.mode === 'walk' ? ['w', 'walking'] : ['r', 'transit'];
+  const apple = g && g.from ? `https://maps.apple.com/?saddr=${encodeURIComponent(ll(g.from))}&daddr=${encodeURIComponent(dest)}&dirflg=${fly[0]}`
+    : g ? `https://maps.apple.com/?q=${encodeURIComponent(dest)}&ll=${encodeURIComponent(ll(g.to))}` : `https://maps.apple.com/?q=${encodeURIComponent(s.title)}`;
+  const google = g && g.from ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ll(g.from))}&destination=${encodeURIComponent(dest)}&travelmode=${fly[1]}`
+    : g ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest)}` : '';
   return `<div class="screen step-screen">
     <div class="plain-head"></div>
     <div class="card lift overlap">
@@ -151,14 +154,14 @@ function stepPage(arg) {
     </div>
     ${g ? `<div class="section">
       <div class="step-map" data-stepmap="${esc(j.id)}.${i}"></div>
-      <div class="sm-key"><span><i class="sm-dot from"></i>${esc(g.from[0])}</span><span><i class="sm-dot to"></i>${esc(g.to[0])}</span></div>
+      <div class="sm-key">${g.from ? `<span><i class="sm-dot from"></i>${esc(g.from[0])}</span>` : ''}<span><i class="sm-dot to"></i>${esc(g.to[0])}</span></div>
       ${g.time ? `<p class="step-time">${I.kindTile(g.mode === 'walk' ? 'walk' : s.kind, 30, true)}<span>${esc(g.time)}</span></p>` : ''}
     </div>` : ''}
     ${g && g.info && g.info.length ? `<div class="section"><div class="list step-info">${g.info.map(([k, v]) => `<div class="lrow"><span class="si-k">${esc(k)}</span><span class="grow si-v">${esc(v)}</span></div>`).join('')}</div></div>` : ''}
     ${g && g.how && g.how.length ? `<div class="section"><p class="section-title">Exactly what to do</p><ol class="step-how">${g.how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol></div>` : ''}
     ${s.taxi || (b && b.status === 'booked' && b.ticket) ? `<div class="section">${s.taxi ? taxiSlot(s.taxi) : ''}${b && b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : ''}</div>` : ''}
     <div class="section"><div class="stack tight">
-      <a class="btn" href="${apple}" target="_blank" rel="noopener">${g ? (g.mode === 'walk' ? 'Walking directions' : 'Train directions') : 'Find it'} in Apple Maps ${I.external()}</a>
+      <a class="btn" href="${apple}" target="_blank" rel="noopener">${!g || !g.from ? 'Show it' : g.mode === 'walk' ? 'Walking directions' : g.mode === 'car' ? 'Driving route' : 'Train directions'} in Apple Maps ${I.external()}</a>
       ${google ? `<a class="btn ghost" href="${google}" target="_blank" rel="noopener">Or in Google Maps ${I.external()}</a>` : ''}
     </div>
     ${g ? '<p class="small-print">Apple Maps and Google Maps show the live walk, every turn and the next trains.</p>' : ''}</div>
@@ -174,12 +177,13 @@ function wireStep(root) {
   if (!el) return;
   const [jid, n] = el.dataset.stepmap.split('.');
   const g = T.journeys.find((x) => x.id === jid).steps[Number(n)].go;
-  const from = [g.from[1], g.from[2]];
+  const from = g.from && [g.from[1], g.from[2]];
   const to = [g.to[1], g.to[2]];
   drawStepMap(el, {
     mode: g.mode,
-    pts: [from, ...(g.via || []), to],
-    pins: [{ ll: from, label: esc(g.from[0]) }, ...(g.stops || []).map((p) => ({ ll: [p[1], p[2]], label: esc(p[0]), small: true })), { ll: to, label: esc(g.to[0]), end: true }]
+    pts: from ? [from, ...(g.via || []), to] : [to],
+    zoom: g.zoom,
+    pins: [...(from ? [{ ll: from, label: esc(g.from[0]) }] : []), ...(g.stops || []).map((p) => ({ ll: [p[1], p[2]], label: esc(p[0]), small: true })), { ll: to, label: esc(g.to[0]), end: true }]
   });
 }
 const header = (title, lead, color, dark = false) => `

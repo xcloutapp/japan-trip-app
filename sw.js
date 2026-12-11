@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612110737';
+const VERSION = '202612110749';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -106,6 +106,7 @@ const FILES = [
   "js/map.js",
   "js/money.js",
   "js/shared.js",
+  "js/stepmap.js",
   "js/store.js",
   "js/weather.js",
   "manifest.webmanifest"
@@ -191,6 +192,14 @@ function fresh(req, key, wait) {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  // Street map tiles for the step maps: keep every one we have seen, so a map opened once works offline.
+  if (req.method === 'GET' && new URL(req.url).hostname === 'tile.openstreetmap.org') {
+    e.respondWith(caches.open('tiles-osm').then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+      return res;
+    }))));
+    return;
+  }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const url = new URL(req.url);
   // The classic app in /classic/ looks after itself.

@@ -103,6 +103,7 @@ export function daysScreen(ctx, arg) {
       <h2 class="day-title">${esc(info.title)}</h2>
     </div>
     ${info.js.length ? '' : `<div class="section"><div class="note note-blue" style="margin:0"><div><p class="title">Nothing booked today</p><p>A free day in ${esc(info.city)}. Add your ideas below.</p></div></div></div>`}
+    ${ctx.parkCard ? ctx.parkCard(date) : ''}
     ${daySteps(date)}
     <div class="section"><div class="stack tight">
       ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}

@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, tix: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, tix: {}, park: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -238,6 +238,26 @@ export function togglePlanIn(id) {
   send(C.setFields(`plans/${id}`, { [`in.${who}`]: v }, true));
 }
 
+/* ---------- park day planner: one field per thing, so two phones can change different rides at once ---------- */
+// state/park: { "<date>": { i: { <id>: JSON of the thing, or '' if removed }, w: { <id>: JSON {m, at, by} }, m: { here } } }
+export const park = (date) => (st.park || {})[date] || {};
+const parkDay = (date) => { st.park = st.park || {}; st.park[date] = st.park[date] || {}; return st.park[date]; };
+export function setParkItem(date, id, row) {
+  const d = parkDay(date);
+  d.i = { ...(d.i || {}), [id]: row ? JSON.stringify(row) : '' };
+  send(C.setFields('state/park', { [`${date}.i.${id}`]: d.i[id] }));
+}
+export function setParkWait(date, id, w) {
+  const d = parkDay(date);
+  d.w = { ...(d.w || {}), [id]: JSON.stringify(w) };
+  send(C.setFields('state/park', { [`${date}.w.${id}`]: d.w[id] }));
+}
+export function setParkMeta(date, key, v) {
+  const d = parkDay(date);
+  d.m = { ...(d.m || {}), [key]: v };
+  send(C.setFields('state/park', { [`${date}.m.${key}`]: v }));
+}
+
 /* ---------- ideas: web pages, places and notes the family saves while exploring ---------- */
 // { title, url, date ('' = any day), tags: [], notes, place, pic (locked picture), by, likes: { name: true } }
 export const ideas = () => live('ideas').reverse();
@@ -370,10 +390,11 @@ async function pull() {
   // Look back a minute to catch anything saved at the same moment as the last check.
   const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas', 'tix'];
   const [docs, got] = await Promise.all([
-    Promise.all(['ready', 'times', 'votes', 'apps', 'seen'].map((d) => C.getDoc(`state/${d}`))),
+    Promise.all(['ready', 'times', 'votes', 'apps', 'seen', 'park'].map((d) => C.getDoc(`state/${d}`))),
     Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))))
   ]);
-  const [r, t, v, a, sn] = docs;
+  const [r, t, v, a, sn, pk] = docs;
+  st.park = pk || {};
   // Keep this phone's own newer "seen" time if it has not reached the database yet.
   st.seen = Object.fromEntries([...new Set([...Object.keys(sn || {}), ...Object.keys(st.seen || {})])].map((k) => [k, Math.max((sn || {})[k] || 0, (st.seen || {})[k] || 0)]));
   st.apps = a || {};

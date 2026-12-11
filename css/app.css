@@ -1054,3 +1054,10 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .prow2 .pedit { padding: 0 14px 14px 14px; }
 .pdone { margin-top: 8px; }
 .pclose { display: block; width: 100%; margin-top: 12px; min-height: 44px; border-radius: 22px; border: 0; background: var(--ink); color: #FFFFFF; font-weight: 800; font-size: 15px; }
+.pnears { margin-top: 10px; overflow: hidden; }
+.pnear { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.pnear + .pnear { border-top: 1px solid var(--line); }
+.pnear-w { flex: none; width: 44px; font-weight: 800; font-size: 13px; color: var(--teal); }
+.pnear b { display: block; font-size: 15px; }
+.pnear small { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
+.pnear .chip { flex: none; min-height: 36px; padding: 0 12px; font-size: 13px; }

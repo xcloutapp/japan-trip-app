@@ -7,6 +7,7 @@ import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
 import { daysScreen, wireDays, plansScreen } from './days.js';
 import { budgetScreen, wireBudget } from './budget.js';
+import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -396,14 +397,17 @@ function journey(id) {
   </div>`;
 }
 
+// Tap a big thing to open its own page, where you can explore it on the web and save ideas.
 function placeCard(p) {
-  return `<div class="card photo-card place">
+  const n = S.ideas().filter((x) => x.place === p.id).length;
+  return `<a class="card photo-card place place-link" href="#/place/${p.id}">
     <img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
     <div class="pad row" style="gap:12px;padding:12px 16px 14px">
       <div class="date-block"><b>${dayNum(p.date)}</b><small>Dec</small></div>
-      <div class="grow"><p class="title" style="font-size:17px">${esc(p.name)}</p><p class="sub" style="margin:0">${esc(p.note)}</p></div>
+      <div class="grow"><p class="title" style="font-size:17px">${esc(p.name)}</p><p class="sub" style="margin:0">${esc(p.note)}</p><span class="explore-hint">🔎 Explore${n ? ` · ${n} saved` : ''}</span></div>
+      ${I.chevron()}
     </div>
-  </div>`;
+  </a>`;
 }
 
 function places() {
@@ -1697,7 +1701,7 @@ function itemsFor(date) {
   T.hotels.filter((h) => h.checkOut === date).forEach((h) => add(clockOf(h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
   T.hotels.filter((h) => h.checkIn === date).forEach((h) => add(clockOf(h.checkInTime, 900), I.hotel(36), `Check in at ${h.short}`, `Check-in ${h.checkInTime}`, `#/hotel/${h.id}`));
   ((T.bags || {}).sends || []).filter((s) => s.date === date && s.status === 'planned').forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
-  T.places.filter((p) => p.date === date).forEach((p) => add(-1, `<img class="ci-img" src="${p.img}" alt="">`, p.name, p.note, '#/places'));
+  T.places.filter((p) => p.date === date).forEach((p) => add(-1, `<img class="ci-img" src="${p.img}" alt="">`, p.name, p.note, `#/place/${p.id}`));
   if (hotelFor(date) && (T.dinners || {})[hotelFor(date).id]) {
     const v = S.votes(date);
     const picks = T.dinners[hotelFor(date).id];
@@ -1798,26 +1802,28 @@ function lockScreen(error) {
 /* ---------- router ---------- */
 const TABS = [
   { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'suica', 'passports', 'next', 'money', 'budget'] },
-  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'mornings', 'morning'] },
+  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'place', 'mornings', 'morning'] },
   { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'plans', 'shout', 'shoutadd', 'diary', 'dinner'] },
+  { id: 'ideas', label: 'Ideas', icon: I.tab.ideas, match: ['ideas'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket'] }
 ];
 // Where the floating back button goes from each screen.
 const BACK = {
   journey: ['#/trip', 'Getting around'], morning: ['#/mornings', 'Mornings'], hotel: ['#/hotels', 'Hotels'], bagday: ['#/bags', 'Bags'], send: ['#/bags', 'Bags'], ticket: ['#/tickets', 'Tickets'], shoutadd: ['#/shout', 'Shout'], apps: ['#/settings', 'Settings'], suica: ['#/tickets', 'Tickets'], passports: ['#/settings', 'Settings'], parent: ['#/settings', 'Settings'], me: ['#/settings', 'Settings'], budget: ['#/parent', 'Parent mode'],
-  taxis: ['#/trip', 'Getting around'], map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
+  taxis: ['#/trip', 'Getting around'], map: ['#/days', 'Days'], trip: ['#/days', 'Days'], hotels: ['#/days', 'Days'], places: ['#/days', 'Days'], place: ['#/days', 'Days'], bags: ['#/days', 'Days'], shout: ['#/chat', 'Messages'], diary: ['#/chat', 'Messages'], dinner: ['#/chat', 'Messages']
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
-const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps });
+const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps, ideasBlock: (d) => dayIdeas(ideasCtx(), d) });
+const ideasCtx = () => ({ T, I, esc, fmt, header, hotelFor, today, render, zoom });
 const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
 // Screens visited in this session, so Back returns to where you actually came from.
 const trail = [];
-const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
+const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', place: 'Place', ideas: 'Ideas', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
 function track() {
   const h = location.hash || '#/home';
-  if (['#/home', '#/days', '#/chat', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
+  if (['#/home', '#/days', '#/chat', '#/ideas', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
   if (trail[trail.length - 2] === h) trail.pop();
   else if (trail[trail.length - 1] !== h) trail.push(h);
   if (trail.length > 30) trail.shift();
@@ -1835,12 +1841,13 @@ function render() {
   const screens = {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, suica: suicaGuide, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
+    place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), morning: () => morning(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
   const [backTo, backLabel] = backFor(name, arg);
-  const fab = ['home', 'chat', 'shout', 'diary', 'dinner', 'plans', 'tickets'].includes(name) || !backTo ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
+  const fab = ['home', 'chat', 'shout', 'diary', 'dinner', 'plans', 'tickets', 'ideas'].includes(name) || !backTo ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
   app.innerHTML = fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
@@ -1852,6 +1859,7 @@ function render() {
   if (name === 'map') wireMap(app, mapCtx());
   if (name === 'days') wireDays(app, daysCtx());
   if (name === 'budget') wireBudget(app, budgetCtx());
+  if (['ideas', 'place', 'days'].includes(name)) hydrateIdeas(app, ideasCtx());
   if (inConvo() && chatPinned) { toBottom(); requestAnimationFrame(toBottom); }
 }
 
@@ -2059,6 +2067,7 @@ app.addEventListener('focusout', () => { if (redrawLater) setTimeout(redraw, 400
 async function start() {
   if (!started) {
     S.onChange(redraw);
+    initIdeas(ideasCtx);
     await S.start(T);
     track();
     window.addEventListener('hashchange', () => {

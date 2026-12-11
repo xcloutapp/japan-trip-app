@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -238,6 +238,27 @@ export function togglePlanIn(id) {
   send(C.setFields(`plans/${id}`, { [`in.${who}`]: v }, true));
 }
 
+/* ---------- ideas: web pages, places and notes the family saves while exploring ---------- */
+// { title, url, date ('' = any day), tags: [], notes, place, pic (locked picture), by, likes: { name: true } }
+export const ideas = () => live('ideas').reverse();
+export const idea = (id) => { const x = st.ideas[id]; return x && !x.deleted ? x : null; };
+export const addIdea = (x) => addTo('ideas', { ...x, by: me() || 'Someone', likes: {} });
+export const removeIdea = (id) => hide('ideas', id);
+export function toggleIdeaLike(id) {
+  const x = st.ideas[id];
+  const who = me();
+  if (!x || !who) return;
+  const v = !((x.likes || {})[who]);
+  x.likes = { ...(x.likes || {}), [who]: v };
+  send(C.setFields(`ideas/${id}`, { [`likes.${who}`]: v }, true));
+}
+export function markIdeaPlanned(id) {
+  const x = st.ideas[id];
+  if (!x) return;
+  x.planned = true;
+  send(C.setFields(`ideas/${id}`, { planned: true }, true));
+}
+
 export const photos = () => live('photos');
 export async function addDiaryPhoto({ thumb, full, caption, date }) {
   const id = C.newId();
@@ -303,7 +324,7 @@ async function pull() {
   if (rev === st.rev) return false;
   // Everything is asked for at once, so a new message arrives after two quick trips, not three.
   // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos', 'plans', 'money'];
+  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas'];
   const [docs, got] = await Promise.all([
     Promise.all(['ready', 'times', 'votes', 'apps', 'seen'].map((d) => C.getDoc(`state/${d}`))),
     Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))))

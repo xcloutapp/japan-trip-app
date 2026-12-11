@@ -386,6 +386,7 @@ export function parkScreen(ctx, arg) {
         ${PRI.map(([k, l]) => `<button type="button" class="chip${x.p === k ? ' on' : ''}" aria-pressed="${x.p === k}" data-ppri="${x.id}|${k}">${l}</button>`).join('')}
       </div>
       <label class="pedit-row"><span>Set time</span><input type="time" class="text-input ptime" data-ptime="${x.id}" value="${esc(x.at)}"> ${x.at ? `<button type="button" class="chip quiet" data-ptime-clear="${x.id}">No set time</button>` : ''}</label>
+      <button type="button" class="pclose" data-pclose="1">✕ Close</button>
     </div>`;
   const firstPin = rows.find((r) => r.pin);
   const planHtml = rows.map((r, i) => {
@@ -426,6 +427,7 @@ export function parkScreen(ctx, arg) {
             ${x.st ? `<button type="button" class="chip" data-pundo="${x.id}">Undo ${x.st === 'done' ? 'done' : 'skip'}</button>` : `<button type="button" class="chip" data-pdone="${x.id}">✓ Done</button><button type="button" class="chip" data-pskip="${x.id}">Skip</button>`}
             <button type="button" class="chip quiet" data-premove="${x.id}">Remove</button>
           </div>
+          <button type="button" class="pclose" data-pclose="1">✕ Close</button>
         </div>` : ''}
       </div>`;
     }).join('')}`;
@@ -491,11 +493,12 @@ export function wirePark(app, ctx) {
   app.addEventListener('click', (e) => {
     const date = dateNow();
     if (!date) return;
-    const t = e.target.closest('[data-popenplan],[data-preplan],[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
+    const t = e.target.closest('[data-pclose],[data-popenplan],[data-preplan],[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
     if (!t) return;
     const d = t.dataset;
     const me = S.me() || '';
-    if (d.popenplan) openPlan = openPlan === d.popenplan ? '' : d.popenplan;
+    if (d.pclose) { openPlan = ''; open = ''; }
+    else if (d.popenplan) openPlan = openPlan === d.popenplan ? '' : d.popenplan;
     else if (d.preplan) S.setParkMeta(date, 'order', '');
     else if (d.pdone) { const x = find(date, d.pdone); if (x) { save(date, x, { st: 'done' }); S.setParkMeta(date, 'here', x.z); } open = ''; }
     else if (d.pskip) { const x = find(date, d.pskip); if (x) save(date, x, { st: 'skip' }); open = ''; }

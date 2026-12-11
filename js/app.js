@@ -2188,11 +2188,20 @@ if ('serviceWorker' in navigator) {
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw && nw.addEventListener('statechange', () => {
-        if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) { updateReady = true; showUpdate(); }
       });
+    });
+    // An iPhone keeps the app open in the background for days, so check for a new version each
+    // time it comes back to the front, not only when it is first opened.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      // A new version is waiting and the app has just gone to the background: load it now,
+      // so it's already up to date next time someone opens it (nobody sees the reload).
+      else if (updateReady && !typing()) location.reload();
     });
   }).catch(() => {});
 }
+let updateReady = false;
 function showUpdate() {
   if (document.querySelector('.update-toast')) return;
   const el = document.createElement('div');

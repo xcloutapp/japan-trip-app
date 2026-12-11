@@ -268,6 +268,7 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
 
 /* ---------- screen ---------- */
 let openPlan = '';
+let lastOrder = [];
 let drag = null;
 export const parkBusy = () => !!drag;
 
@@ -316,6 +317,13 @@ export function parkScreen(ctx, arg) {
   try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
   const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
+  lastOrder = rows.filter((x) => !x.pin).map((x) => x.x.id);
+  // What's close to where we are, nearest first.
+  const snwIn = here === 'snw' || items.some((x) => x.id === 'snw-entry' && x.st === 'done');
+  const firstId = rows[0] && rows[0].x.id;
+  const near = Object.entries(P.things).filter(([, c]) => c[2] !== 'entry')
+    .map(([id, c]) => ({ id, c, w: walk(P, here, c[1]), item: items.find((x) => x.cat === id || x.id === id) }))
+    .filter((n) => n.w <= 8).sort((a, b) => a.w - b.w || a.c[0].localeCompare(b.c[0]));
   const zone = (z) => P.zones[z] || ['Somewhere', '📍'];
   const doneN = items.filter((x) => x.st === 'done').length;
 
@@ -405,6 +413,15 @@ export function parkScreen(ctx, arg) {
       ${openPlan === x.id ? planEditor(x) : ''}
     </div>`;
   }).join('');
+  const nearHtml = near.map((n) => {
+    const x = n.item;
+    const w = waits[x ? x.id : n.id];
+    const fresh = w && (Date.now() - w.at) / 60000 < FRESH;
+    const waitTxt = n.c[2] === 'show' ? 'show' : x && x.xp ? 'Express' : fresh ? (w.m >= 900 ? 'closed now' : `wait ${w.m} min (${ago(w.at)})`) : n.c[3][period(now)] ? `usually ~${Math.round(n.c[3][period(now)] * factor)} min` : 'no queue';
+    const locked = n.c[1] === 'snw' && !snwIn;
+    const state = x && x.st === 'done' ? '<span class="ptag">✓ Done</span>' : x && x.booked ? `<span class="ptag booked">Booked ${esc(clock(toMin(x.at)))}</span>` : x && x.id === firstId ? '<span class="ptag xp">Next</span>' : locked ? '<span class="ptag">Needs entry</span>' : `<button type="button" class="chip" data-pnext="${n.id}">${x && !x.st ? 'Do next' : '+ Do next'}</button>`;
+    return `<div class="pnear"><span class="pnear-w">${n.w <= 2 ? 'Here' : `${n.w} min`}</span><span class="grow"><b>${KIND[n.c[2]]} ${esc(n.c[0])}</b><small>${esc(zone(n.c[1])[0])} · ${esc(waitTxt)}${x && !x.st ? ' · on our plan' : ''}</small></span>${state}</div>`;
+  }).join('');
   const doneList = items.filter((x) => x.st === 'done');
   const lateN = rows.filter((r) => r.late).length;
 
@@ -459,7 +476,8 @@ export function parkScreen(ctx, arg) {
       ${doneList.length ? `<p class="sub pdone">✅ Done: ${doneList.map((x) => esc(x.t)).join(', ')}</p>` : ''}
       ${saved.length ? '<button class="btn light" type="button" data-preplan="1">🔄 Re-plan for me (best order)</button>' : ''}
     </div>
-    <div class="section"><p class="section-title" style="font-size:16px">We're at</p>${zones}</div>
+    <div class="section"><p class="section-title">Close to us</p><p class="sub" style="margin:-4px 0 8px">Pick where you are. Nearest first; tap Do next to make it the next ride.</p>${zones}
+      <div class="card pnears">${nearHtml || '<p class="empty" style="padding:14px">Nothing close by.</p>'}</div></div>
     ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Add them as you see them on signs or the USJ app; until then the plan guesses.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
     <div class="section"><p class="section-title">Our list</p><p class="sub" style="margin:-4px 0 6px">Tap one to change it: Must do, a set time, Express, done or skip.</p>${listRows}${addForm}</div>
     <div class="section">
@@ -493,11 +511,22 @@ export function wirePark(app, ctx) {
   app.addEventListener('click', (e) => {
     const date = dateNow();
     if (!date) return;
-    const t = e.target.closest('[data-pclose],[data-popenplan],[data-preplan],[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
+    const t = e.target.closest('[data-pnext],[data-pclose],[data-popenplan],[data-preplan],[data-pdone],[data-pskip],[data-pundo],[data-psnooze],[data-phere],[data-pwaitopen],[data-pwait],[data-popen],[data-ppri],[data-pxp],[data-premove],[data-ptime-clear],[data-padd],[data-pclaude]');
     if (!t) return;
     const d = t.dataset;
     const me = S.me() || '';
-    if (d.pclose) { openPlan = ''; open = ''; }
+    if (d.pnext) {
+      const items = readItems(ctxRef.T, date);
+      const x = items.find((i) => i.cat === d.pnext || i.id === d.pnext);
+      const day = dayInfo(ctxRef.T, date);
+      const c = PARKS[day.park].things[d.pnext];
+      if (!x) S.setParkItem(date, d.pnext, { cat: d.pnext, z: c[1], k: c[2], p: 'want', ...(c[1] === 'snw' && d.pnext !== 'snw-entry' ? { after: 'snw-entry' } : {}) });
+      else if (x.st || x.p === 'maybe') save(date, x, { st: '', p: x.p === 'maybe' ? 'want' : x.p });
+      const id = x ? x.id : d.pnext;
+      S.setParkMeta(date, 'order', JSON.stringify([id, ...lastOrder.filter((i) => i !== id)]));
+      window.scrollTo(0, 0);
+    }
+    else if (d.pclose) { openPlan = ''; open = ''; }
     else if (d.popenplan) openPlan = openPlan === d.popenplan ? '' : d.popenplan;
     else if (d.preplan) S.setParkMeta(date, 'order', '');
     else if (d.pdone) { const x = find(date, d.pdone); if (x) { save(date, x, { st: 'done' }); S.setParkMeta(date, 'here', x.z); } open = ''; }

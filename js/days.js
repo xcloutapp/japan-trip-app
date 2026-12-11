@@ -110,6 +110,7 @@ export function daysScreen(ctx, arg) {
     </div></div>
     ${info.places.length ? `<div class="section"><p class="section-title">Big things today</p><div class="stack">${info.places.map(placeCard).join('')}</div></div>` : ''}
     <div class="section">${tonight}</div>
+    ${ctx.ideasBlock ? ctx.ideasBlock(date) : ''}
     ${plansBlock(ctx, date)}
     <div class="section"><p class="section-title">Maps</p>
       <div class="dmap wide${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? '' : ' tall'}" data-wide><p class="dmap-label">${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? 'Where in Japan' : 'Where in the world'}</p></div>

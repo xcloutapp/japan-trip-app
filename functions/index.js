@@ -15,6 +15,8 @@ const db = admin.firestore();
 setGlobalOptions({ region: 'asia-northeast1', maxInstances: 2, memory: '256MiB' });
 
 const AHEAD = 10 * 60 * 1000;
+// Shown in the app's Settings so parents can see the sender on Google's servers is up to date.
+const SENDER = '2026-12-11';
 
 // The keys that prove notifications come from us. Made once and kept where phones can't read them.
 async function setup() {
@@ -58,7 +60,7 @@ exports.reminders = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/To
   for (const trip of await db.collection('trips').listDocuments()) {
     const state = trip.collection('state');
     const push = await state.doc('push').get();
-    if (!push.exists || push.data().publicKey !== k.publicKey) await state.doc('push').set({ publicKey: k.publicKey });
+    if (!push.exists || push.data().publicKey !== k.publicKey || push.data().sender !== SENDER) await state.doc('push').set({ publicKey: k.publicKey, sender: SENDER });
     const sched = (await state.doc('schedule').get()).data();
     if (!sched || now < toMs(sched.start, '12:00am', 14) || now > toMs(sched.end, '11:59pm', -12)) continue;
     const changes = (await state.doc('times').get()).data() || {};
@@ -95,12 +97,20 @@ exports.newMessage = onDocumentCreated('trips/{trip}/messages/{id}', async (even
   if (m.pic) words = words && words !== '📷 Picture' ? `📷 ${words}` : '📷 Picture';
   if (words.length > 1000) words = `${words.slice(0, 997)}…`;
   const tag = `m-${event.params.id}`;
+  // A copy of the message rides along with the alert, so the app can show it the moment the
+  // alert is tapped, before it has checked the database. Pictures are fetched later.
+  const copy = (note) => {
+    const msg = { id: event.params.id, from, at: Number(m.at) || Date.now(), text: String(m.text || '') };
+    if (isPrivate) Object.assign(msg, { to: m.to, chat: m.chat, body: String(m.body || ''), ...(m.group ? { group: m.group } : {}) });
+    const withMsg = { ...note, msg };
+    return Buffer.byteLength(JSON.stringify(withMsg)) < 3000 && !m.pic ? withMsg : note;
+  };
   if (isPrivate) {
     const others = m.to.filter((n) => n !== from);
     const one = others.length === 1;
     const title = one ? from : (m.group || [from, ...others].join(', '));
-    await sendAll(trip, { title, body: one ? words : `${from}: ${words}`, url: `#/chat/${m.chat}`, tag }, m.from, 'chat', m.to);
+    await sendAll(trip, copy({ title, body: one ? words : `${from}: ${words}`, url: `#/chat/${m.chat}`, tag }), m.from, 'chat', m.to);
     return;
   }
-  await sendAll(trip, { title: 'Everyone', body: `${from}: ${words}`, url: '#/chat/family', tag }, m.from, 'chat');
+  await sendAll(trip, copy({ title: 'Everyone', body: `${from}: ${words}`, url: '#/chat/family', tag }), m.from, 'chat');
 });

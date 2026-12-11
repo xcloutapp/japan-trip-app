@@ -826,6 +826,20 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .im-b.tail { border-bottom-left-radius: 5px; margin-bottom: 4px; }
 .im-b.mine.tail { border-bottom-left-radius: 18px; border-bottom-right-radius: 5px; }
 .im-b.picked { opacity: .75; }
+/* Double-tap a bubble for emoji (tapbacks). No text selection or zoom on double-tap; Copy is in the tools. */
+.im-b { position: relative; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.im-b.has-re { margin-top: 16px; }
+.im-re { position: absolute; top: -14px; right: -6px; display: flex; gap: 1px; align-items: center; background: #E9E9EB; border: 2px solid var(--bg); border-radius: 14px; padding: 1px 6px; font-size: 14px; line-height: 20px; }
+.im-b.mine .im-re { right: auto; left: -6px; background: var(--im-blue); }
+.im-re small { font-size: 11px; font-weight: 700; color: #3C3C43; margin-left: 1px; }
+.im-b.mine .im-re small { color: #FFFFFF; }
+.im-react { align-self: flex-start; display: flex; gap: 2px; background: #FFFFFF; border-radius: 26px; box-shadow: 0 4px 18px rgba(0,0,0,.18); padding: 4px 6px; margin: 6px 0 4px; }
+.im-react.mine { align-self: flex-end; }
+.im-react button { width: 44px; height: 44px; border-radius: 22px; border: 0; background: transparent; font-size: 24px; line-height: 1; padding: 0; cursor: pointer; }
+.im-react button.on { background: var(--im-blue); }
+.im-tools { flex-wrap: wrap; }
+.im-tools .im-rewho { font-weight: 600; }
+.im-tools .chip.soft { color: var(--ink); border-color: #D1D1D6; background: #FFFFFF; }
 .im-b.has-pic { padding: 3px; }
 .im-b.has-pic p { padding: 4px 10px 4px; }
 .im-b .msg-pic img { display: block; max-width: 100%; border-radius: 15px; }

@@ -17,7 +17,9 @@ let listeners = [];
 let timer = null;
 
 const changed = () => listeners.forEach((f) => { try { f(); } catch { /* ignore */ } });
-const persist = () => kvSet('cloud', st);
+// Saving the family's copy is put off a moment, so a burst of changes is saved once (it can be big).
+let saveTimer = null;
+const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => kvSet('cloud', st), 400); };
 export const onChange = (f) => { listeners.push(f); };
 export const status = () => state;
 export const waiting = () => outbox.length;
@@ -35,6 +37,12 @@ export async function pushKey() {
   if (!C.ready()) return null;
   const d = await C.getDoc('state/push').catch(() => null);
   return d ? d.publicKey : null;
+}
+// Which version of the alert sender (on Google's servers) is running, or null if it's an old one.
+export async function senderVersion() {
+  if (!C.ready()) return undefined;
+  const d = await C.getDoc('state/push').catch(() => undefined);
+  return d === undefined ? undefined : (d && d.sender) || null;
 }
 export function savePush(id, sub) {
   put('push', { id, sub });
@@ -170,6 +178,27 @@ export async function fullPicture(id) {
   const d = await C.getDoc(`photoFull/m-${id}`).catch(() => null);
   if (d && d.data) kvSet(`full:m-${id}`, d.data);
   return d && d.data ? d.data : null;
+}
+// Tapbacks: double-tap a message to put an emoji on it, like iPhone Messages. One per person;
+// tapping the same emoji again takes it off.
+export const REACTIONS = ['❤️', '👍', '👎', '😂', '‼️', '❓'];
+export function react(id, emoji) {
+  const m = st.messages[id];
+  const who = me();
+  if (!m || !who) return;
+  const v = (m.re || {})[who] === emoji ? '' : emoji;
+  m.re = { ...(m.re || {}), [who]: v };
+  send(C.setFields(`messages/${id}`, { [`re.${who}`]: v }, true));
+}
+// Messages that came with an alert (saved by the service worker), shown before the database is checked.
+export async function takePushed() {
+  const got = await kvGet('pushed');
+  if (!got || !got.length) return false;
+  await kvSet('pushed', []);
+  let added = false;
+  got.forEach((m) => { if (m && m.id && !st.messages[m.id]) { st.messages[m.id] = m; added = true; } });
+  if (added) { persist(); changed(); }
+  return added;
 }
 export function removeMessage(id) {
   const m = st.messages[id];
@@ -337,16 +366,20 @@ async function pull() {
   const meta = await C.getDoc('state/meta');
   const rev = meta ? meta.rev : 0;
   if (rev === st.rev) return false;
-  const [r, t, v, a, sn] = await Promise.all(['ready', 'times', 'votes', 'apps', 'seen'].map((d) => C.getDoc(`state/${d}`)));
+  // Everything is asked for at once, so a new message arrives after two quick trips, not three.
+  // Look back a minute to catch anything saved at the same moment as the last check.
+  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas', 'tix'];
+  const [docs, got] = await Promise.all([
+    Promise.all(['ready', 'times', 'votes', 'apps', 'seen'].map((d) => C.getDoc(`state/${d}`))),
+    Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))))
+  ]);
+  const [r, t, v, a, sn] = docs;
   // Keep this phone's own newer "seen" time if it has not reached the database yet.
   st.seen = Object.fromEntries([...new Set([...Object.keys(sn || {}), ...Object.keys(st.seen || {})])].map((k) => [k, Math.max((sn || {})[k] || 0, (st.seen || {})[k] || 0)]));
   st.apps = a || {};
   st.ready = r || {};
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));
   st.votes = v || {};
-  // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas', 'tix'];
-  const got = await Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))));
   colls.forEach((coll, i) => got[i].forEach((x) => { st[coll][x.id] = x; st.since[coll] = Math.max(st.since[coll] || 0, x.ts || 0); }));
   st.rev = rev;
   return true;
@@ -360,10 +393,14 @@ export async function start(trip) {
   if (!C.init(trip)) return;
   state = navigator.onLine ? 'connecting' : 'offline';
   const tick = () => { if (document.visibilityState === 'visible') sync(); };
+  const fromAlert = () => { if (document.visibilityState === 'visible') takePushed().finally(() => sync()); };
   if (!timer) {
     timer = setInterval(tick, 15000);
-    document.addEventListener('visibilitychange', tick);
+    document.addEventListener('visibilitychange', fromAlert);
     window.addEventListener('online', tick);
+    // The service worker says an alert just came in: show it and check straight away.
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.pushed) fromAlert(); });
   }
+  await takePushed();
   sync();
 }

@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './store.js';
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
 
-const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, since: {} });
+const EMPTY = () => ({ rev: -1, ready: {}, times: {}, votes: {}, seen: {}, messages: {}, shouts: {}, photos: {}, plans: {}, money: {}, ideas: {}, since: {} });
 let st = EMPTY();
 let outbox = [];
 let state = 'off'; // off | connecting | ok | offline | error
@@ -209,6 +209,27 @@ export function togglePlanIn(id) {
   send(C.setFields(`plans/${id}`, { [`in.${who}`]: v }, true));
 }
 
+/* ---------- ideas: web pages, places and notes the family saves while exploring ---------- */
+// { title, url, date ('' = any day), tags: [], notes, place, pic (locked picture), by, likes: { name: true } }
+export const ideas = () => live('ideas').reverse();
+export const idea = (id) => { const x = st.ideas[id]; return x && !x.deleted ? x : null; };
+export const addIdea = (x) => addTo('ideas', { ...x, by: me() || 'Someone', likes: {} });
+export const removeIdea = (id) => hide('ideas', id);
+export function toggleIdeaLike(id) {
+  const x = st.ideas[id];
+  const who = me();
+  if (!x || !who) return;
+  const v = !((x.likes || {})[who]);
+  x.likes = { ...(x.likes || {}), [who]: v };
+  send(C.setFields(`ideas/${id}`, { [`likes.${who}`]: v }, true));
+}
+export function markIdeaPlanned(id) {
+  const x = st.ideas[id];
+  if (!x) return;
+  x.planned = true;
+  send(C.setFields(`ideas/${id}`, { planned: true }, true));
+}
+
 export const photos = () => live('photos');
 export async function addDiaryPhoto({ thumb, full, caption, date }) {
   const id = C.newId();
@@ -280,7 +301,7 @@ async function pull() {
   st.times = Object.fromEntries(Object.entries(t || {}).map(([k, s]) => { try { return [k, JSON.parse(s)]; } catch { return [k, null]; } }).filter(([, x]) => x));
   st.votes = v || {};
   // Look back a minute to catch anything saved at the same moment as the last check.
-  const colls = ['messages', 'shouts', 'photos', 'plans', 'money'];
+  const colls = ['messages', 'shouts', 'photos', 'plans', 'money', 'ideas'];
   const got = await Promise.all(colls.map((c) => C.changedSince(c, Math.max(0, (st.since[c] || 0) - 60000))));
   colls.forEach((coll, i) => got[i].forEach((x) => { st[coll][x.id] = x; st.since[coll] = Math.max(st.since[coll] || 0, x.ts || 0); }));
   st.rev = rev;

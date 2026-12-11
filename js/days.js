@@ -114,6 +114,7 @@ export function daysScreen(ctx, arg) {
       ${bd ? `<a class="card card-link pad row" href="#/bagday/${bd.id}"><span class="bag-ic">${bagIcon}</span><span class="grow"><span class="title" style="display:block;font-size:16px">${esc(bagLabel || 'Bags')}</span><span class="sub" style="display:block">${esc(bd.text)}</span></span>${I.chevron()}</a>` : ''}
       ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
     </div></div>
+    ${ctx.ideasBlock ? ctx.ideasBlock(date) : ''}
     ${plansBlock(ctx, date)}
     <div class="section"><p class="section-title">The whole trip</p><div class="list">
       <a class="lrow" href="#/trip"><span class="lthumb doc-ic">${I.bulletTrain(30)}</span><span class="grow"><b>Getting around</b><small>Every train, van, bus and flight</small></span>${I.chevron(16)}</a>

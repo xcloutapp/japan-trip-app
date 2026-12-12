@@ -12,6 +12,8 @@ import * as S from './shared.js';
 const PARKS = {
   usj: {
     name: 'Universal Studios Japan',
+    fast: 'Express',
+    app: 'USJ app',
     zones: {
       hollywood: ['Hollywood (by the gates)', '🎬', 0, 0],
       minion: ['Minion Park', '🍌', -3, 2],
@@ -55,6 +57,91 @@ const PARKS = {
       dinner: ['Dinner', 'newyork', 'food', [15, 30, 30, 30], 45, ''],
       shops: ['Shopping and souvenirs', 'hollywood', 'other', [0, 0, 0, 0], 30, '']
     }
+  },
+  tds: {
+    name: 'Tokyo DisneySea',
+    fast: 'Premier Access',
+    app: 'Tokyo Disney Resort app',
+    zones: {
+      harbor: ['Mediterranean Harbor (by the gates)', '⛵', 0, 0],
+      american: ['American Waterfront', '🗽', 5, 3],
+      discovery: ['Port Discovery', '⚡', 8, 7],
+      lostriver: ['Lost River Delta', '🗿', 5, 11],
+      fantasy: ['Fantasy Springs', '❄️', 1, 15],
+      arabian: ['Arabian Coast', '🧞', -3, 12],
+      mermaid: ['Mermaid Lagoon', '🧜', -6, 10],
+      mysterious: ['Mysterious Island (volcano)', '🌋', 0, 7]
+    },
+    things: {
+      soaring: ['Soaring: Fantastic Flight', 'harbor', 'ride', [70, 110, 110, 70], 10, 'Flying over the world. Calm, everyone can do it'],
+      fortress: ['Fortress Explorations', 'harbor', 'other', [0, 0, 0, 0], 20, 'Explore the fort and ship, no queue'],
+      journey: ['Journey to the Center of the Earth', 'mysterious', 'ride', [40, 80, 80, 50], 5, 'Dark ride then a fast burst out of the volcano'],
+      leagues: ['20,000 Leagues Under the Sea', 'mysterious', 'ride', [10, 25, 25, 15], 8, 'Gentle submarine ride'],
+      gyoza: ['Gyoza dog snack (Nautilus Galley)', 'mysterious', 'food', [10, 20, 20, 10], 15, 'Famous DisneySea snack'],
+      indy: ['Indiana Jones Adventure', 'lostriver', 'ride', [30, 60, 60, 40], 6, 'Bumpy jeep ride, big favourite'],
+      raging: ['Raging Spirits (coaster with a loop)', 'lostriver', 'ride', [20, 40, 40, 30], 3, 'Short coaster, goes upside down'],
+      frozen: ['Anna and Elsa\'s Frozen Journey', 'fantasy', 'ride', [90, 120, 120, 80], 8, 'Boat ride. Buy Premier Access first thing'],
+      rapunzel: ['Rapunzel\'s Lantern Festival', 'fantasy', 'ride', [50, 80, 80, 50], 5, 'Short, pretty boat ride'],
+      peterpan: ['Peter Pan\'s Never Land Adventure', 'fantasy', 'ride', [90, 120, 120, 60], 8, '3D flying ride. Queue is shorter late at night'],
+      tinkerbell: ['Fairy Tinker Bell\'s Busy Buggies', 'fantasy', 'ride', [30, 50, 50, 30], 4, 'Small, for little ones'],
+      sindbad: ['Sindbad\'s Storybook Voyage', 'arabian', 'ride', [5, 15, 15, 5], 10, 'Gentle boat ride with a catchy song'],
+      genie: ['Genie lamp carousel and Arabian Coast', 'arabian', 'other', [5, 10, 10, 5], 15, ''],
+      mermaid: ['Mermaid Lagoon (indoor, warm)', 'mermaid', 'other', [0, 0, 0, 0], 20, 'Good place to warm up'],
+      tower: ['Tower of Terror', 'american', 'ride', [40, 70, 70, 50], 8, 'Big drops in the dark. Brave ones'],
+      toystory: ['Toy Story Mania!', 'american', 'ride', [60, 90, 90, 60], 8, 'Shooting game, family score battle'],
+      steamer: ['DisneySea Electric Railway', 'american', 'ride', [10, 20, 20, 10], 6, 'Train to Port Discovery, rests the legs'],
+      nemo: ['Nemo & Friends SeaRider', 'discovery', 'ride', [15, 30, 30, 20], 8, 'Screen ride, can upset motion-sick tummies'],
+      aquatopia: ['Aquatopia', 'discovery', 'ride', [20, 40, 40, 20], 4, 'Spinning boats. You may get a bit wet'],
+      jubilee: ['Sparkling Jubilee Celebration (harbor show)', 'harbor', 'show', [15, 15, 15, 15], 25, '25th birthday show on the water'],
+      christmas: ['Disney Christmas Greeting (harbor)', 'harbor', 'show', [15, 15, 15, 15], 20, 'Christmas show on the water'],
+      believe: ['Believe! Sea of Dreams (night show)', 'harbor', 'show', [30, 30, 30, 30], 30, 'Big night show on the harbor. Get a spot 30 min early'],
+      projection: ['Sparkling Jubilee Night projection', 'harbor', 'show', [10, 10, 10, 10], 10, ''],
+      lunch: ['Lunch', 'american', 'food', [15, 30, 30, 30], 45, 'Mobile order in the Tokyo Disney Resort app saves queueing'],
+      dinner: ['Dinner', 'american', 'food', [15, 30, 30, 30], 45, 'Mobile order in the app saves queueing'],
+      shops: ['Shopping (Duffy, Christmas souvenirs)', 'harbor', 'other', [0, 0, 0, 0], 30, 'Leave until the end so we don\'t carry bags']
+    }
+  },
+  tdl: {
+    name: 'Tokyo Disneyland',
+    fast: 'Premier Access',
+    app: 'Tokyo Disney Resort app',
+    zones: {
+      bazaar: ['World Bazaar (by the gates)', '🏪', 0, 0],
+      adventure: ['Adventureland', '🌴', -4, 4],
+      western: ['Westernland', '🤠', -7, 7],
+      critter: ['Critter Country', '🦫', -9, 10],
+      fantasy: ['Fantasyland (castle)', '🏰', 0, 7],
+      beauty: ['Beauty and the Beast area', '🌹', 3, 11],
+      toontown: ['Toontown', '🎈', 6, 13],
+      tomorrow: ['Tomorrowland', '🚀', 5, 4]
+    },
+    things: {
+      beast: ['Enchanted Tale of Beauty and the Beast', 'beauty', 'ride', [70, 100, 100, 60], 9, 'The best ride in the park. Buy Premier Access first thing'],
+      baymax: ['The Happy Ride with Baymax', 'beauty', 'ride', [40, 60, 60, 40], 3, 'Fun, loud, whippy spinning ride'],
+      bigthunder: ['Big Thunder Mountain', 'western', 'ride', [40, 70, 70, 50], 5, 'Runaway mine train coaster'],
+      splash: ['Splash Mountain', 'critter', 'ride', [30, 60, 60, 30], 10, 'Big drop, front seats get wet. Ride in the warm middle of the day'],
+      canoes: ['Beaver Brothers Explorer Canoes', 'critter', 'ride', [5, 10, 10, 0], 10, 'You paddle! Closes early'],
+      pirates: ['Pirates of the Caribbean', 'adventure', 'ride', [15, 30, 30, 20], 15, 'Classic boat ride'],
+      jungle: ['Jungle Cruise', 'adventure', 'ride', [20, 40, 40, 30], 10, 'Funny boat ride, better after dark'],
+      tiki: ['Enchanted Tiki Room (sit and warm up)', 'adventure', 'show', [10, 10, 10, 10], 15, ''],
+      haunted: ['Haunted Mansion (Christmas version)', 'fantasy', 'ride', [30, 60, 60, 40], 15, 'Nightmare Before Christmas makeover'],
+      pooh: ['Pooh\'s Hunny Hunt', 'fantasy', 'ride', [40, 70, 60, 40], 5, 'Trackless ride, everyone loves it'],
+      peterpan: ['Peter Pan\'s Flight', 'fantasy', 'ride', [30, 50, 50, 30], 3, ''],
+      smallworld: ['it\'s a small world (Christmas)', 'fantasy', 'ride', [10, 20, 20, 10], 10, 'Christmas songs'],
+      castle: ['Photos at Cinderella Castle', 'fantasy', 'other', [0, 0, 0, 0], 15, ''],
+      startours: ['Star Tours', 'tomorrow', 'ride', [15, 30, 30, 20], 7, 'Motion simulator, skip if queasy'],
+      buzz: ['Buzz Lightyear\'s Astro Blasters', 'tomorrow', 'ride', [30, 50, 50, 30], 5, 'Shooting game, family score battle'],
+      monsters: ['Monsters, Inc. Ride & Go Seek!', 'tomorrow', 'ride', [30, 50, 50, 30], 8, 'Torch tag game'],
+      gadget: ['Gadget\'s Go Coaster', 'toontown', 'ride', [20, 30, 30, 15], 2, 'Tiny coaster, a laugh'],
+      xmasparade: ['Toys Wondrous Christmas! (parade)', 'bazaar', 'show', [30, 30, 30, 30], 40, 'Christmas parade, only this season'],
+      harmony: ['Disney Harmony in Color (parade)', 'bazaar', 'show', [20, 20, 20, 20], 40, 'Rides are quieter while it runs'],
+      electrical: ['Electrical Parade Dreamlights', 'bazaar', 'show', [30, 30, 30, 30], 45, 'The night parade, lit up. Get a spot 30 min early'],
+      fireworks: ['Starbright Christmas fireworks', 'fantasy', 'show', [10, 10, 10, 10], 5, 'Short. Easier to see away from the castle front'],
+      popcorn: ['Popcorn bucket hunt', 'adventure', 'food', [15, 20, 20, 15], 15, 'Each cart has a different flavour'],
+      lunch: ['Lunch', 'tomorrow', 'food', [15, 30, 30, 30], 45, 'Mobile order in the Tokyo Disney Resort app saves queueing'],
+      dinner: ['Dinner', 'bazaar', 'food', [15, 30, 30, 30], 45, 'Mobile order in the app saves queueing'],
+      shops: ['Shopping on World Bazaar', 'bazaar', 'other', [0, 0, 0, 0], 30, 'Leave until the end so we don\'t carry bags']
+    }
   }
 };
 
@@ -62,7 +149,8 @@ const KIND = { ride: '🎢', show: '🎭', food: '🍔', entry: '🎟️', other
 const WEIGHT = { must: 100, want: 60, maybe: 25 };
 const PRI = [['must', 'Must do'], ['want', 'Want to'], ['maybe', 'Maybe']];
 const FRESH = 45; // a typed-in wait is trusted for this many minutes
-const XP_WAIT = 10; // Express queue
+const XP_WAIT = 10; // Express / Premier Access queue
+let FAST = 'Express'; // what this park calls its paid short queue
 
 /* ---------- time helpers (minutes after midnight) ---------- */
 const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -96,7 +184,7 @@ function readItems(T, date) {
     const c = P.things[x.cat || x.id] || [];
     return {
       id: x.id, cat: x.cat || (P.things[x.id] ? x.id : ''), t: x.t || c[0] || 'Something',
-      z: x.z || c[1] || 'hollywood', k: x.k || c[2] || 'other', usual: c[3] || [20, 30, 30, 20], d: x.d || c[4] || 15,
+      z: x.z || c[1] || Object.keys(P.zones)[0], k: x.k || c[2] || 'other', usual: c[3] || [20, 30, 30, 20], d: x.d || c[4] || 15,
       note: x.n !== undefined ? x.n : c[5] || '', p: x.p || 'want', at: x.at || '', win: x.win || '', from: x.from || '', to: x.to || '',
       xp: !!x.xp, booked: !!x.booked, after: x.after || '', st: x.st || '', who: x.who || '', o: x.o || 0
     };
@@ -297,6 +385,7 @@ export function parkScreen(ctx, arg) {
   const day = date && dayInfo(T, date);
   if (!day || !PARKS[day.park]) return `<div class="screen"><p class="empty">No park days in the trip yet.</p></div>`;
   const P = PARKS[day.park];
+  FAST = P.fast;
   const items = readItems(T, date);
   const waits = readWaits(date);
   const meta = S.park(date).m || {};
@@ -305,7 +394,7 @@ export function parkScreen(ctx, arg) {
   const real = nowMin();
   const preview = !isToday || real < opens - 90;
   const now = preview || real < opens ? opens : real;
-  const here = (!preview && meta.here) || day.start || 'hollywood';
+  const here = (!preview && meta.here) || day.start || Object.keys(P.zones)[0];
   const factor = crowd(items, waits, now);
   Object.keys(snooze).forEach((k) => { if (Date.now() > snooze[k]) delete snooze[k]; });
 
@@ -332,7 +421,7 @@ export function parkScreen(ctx, arg) {
   const tags = (x) => [
     x.booked ? `<span class="ptag booked">Booked ${esc(clock(toMin(x.at)))}</span>` : '',
     !x.booked && toMin(x.at) !== null ? `<span class="ptag time">${x.k === 'entry' && x.win ? `${esc(clock(toMin(x.at)))} to ${esc(clock(toMin(x.win)))}` : esc(clock(toMin(x.at)))}</span>` : '',
-    x.xp ? '<span class="ptag xp">Express</span>' : '',
+    x.xp ? `<span class="ptag xp">${FAST}</span>` : '',
     x.after ? `<span class="ptag">After ${esc((items.find((i) => i.id === x.after) || {}).t || 'entry')}</span>` : '',
     x.who ? `<span class="ptag">${esc(x.who)}</span>` : ''
   ].join('');
@@ -355,7 +444,7 @@ export function parkScreen(ctx, arg) {
     return `<div class="pnext">
       <p class="pnext-k">Do this next</p>
       <p class="pnext-t">${KIND[c.x.k]} ${esc(c.x.t)}</p>
-      <p class="pnext-s">${esc(zone(c.x.z)[1])} ${esc(zone(c.x.z)[0])} · walk ~${c.w} min · ${c.x.k === 'show' ? 'be there 15 min early' : c.x.k === 'other' && !c.wait ? 'no queue' : `wait ~${c.wait} min${c.x.xp ? ' (Express)' : waits[c.x.id] && (Date.now() - waits[c.x.id].at) / 60000 < FRESH ? '' : ' (guess)'}`} · done about ${esc(clock(c.end))}</p>
+      <p class="pnext-s">${esc(zone(c.x.z)[1])} ${esc(zone(c.x.z)[0])} · walk ~${c.w} min · ${c.x.k === 'show' ? 'be there 15 min early' : c.x.k === 'other' && !c.wait ? 'no queue' : `wait ~${c.wait} min${c.x.xp ? ` (${FAST})` : waits[c.x.id] && (Date.now() - waits[c.x.id].at) / 60000 < FRESH ? '' : ' (guess)'}`} · done about ${esc(clock(c.end))}</p>
       <p class="pnext-why">${esc(why(c, fixed, leaveBy, here))}</p>
       <div class="pnext-btns"><button type="button" class="pbtn ok" data-pdone="${c.x.id}">✓ Done</button><button type="button" class="pbtn" data-psnooze="${c.x.id}">Not now</button><button type="button" class="pbtn" data-pskip="${c.x.id}">Skip it</button></div>
     </div>`;
@@ -385,7 +474,7 @@ export function parkScreen(ctx, arg) {
 
   const planRows = sim.plan.map((s) => s.gap
     ? `<div class="pplan gap"><span class="pt">${esc(clock(s.start))}</span><span class="grow"><b>Free time</b><small>Snack, shops or toilets${s.where === 'the next thing' ? '' : `, then head to ${esc(s.where)}`}</small></span></div>`
-    : `<div class="pplan${s.fixed ? ' fixed' : ''}"><span class="pt">${esc(clock(s.start))}</span><span class="grow"><b>${KIND[s.x.k]} ${esc(s.x.t)}</b><small>${esc(zone(s.x.z)[0])}${s.wait ? ` · wait ~${s.wait} min` : ''}${s.x.xp ? ' · Express' : ''}${s.x.booked ? ' · booked' : ''}</small></span></div>`).join('');
+    : `<div class="pplan${s.fixed ? ' fixed' : ''}"><span class="pt">${esc(clock(s.start))}</span><span class="grow"><b>${KIND[s.x.k]} ${esc(s.x.t)}</b><small>${esc(zone(s.x.z)[0])}${s.wait ? ` · wait ~${s.wait} min` : ''}${s.x.xp ? ` · ${FAST}` : ''}${s.x.booked ? ' · booked' : ''}</small></span></div>`).join('');
 
   const waitChips = (x) => `<div class="pwait-chips" style="padding:0">${[5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180].map((m) => `<button type="button" class="chip" data-pwait="${x.id}|${m}">${m}</button>`).join('')}<button type="button" class="chip quiet" data-pwait="${x.id}|999">Closed</button></div>`;
   const planEditor = (x) => `<div class="pedit">
@@ -402,7 +491,7 @@ export function parkScreen(ctx, arg) {
   const planHtml = rows.map((r, i) => {
     const x = r.x;
     const next = i === 0;
-    const sub = [zone(x.z)[0], x.k === 'show' ? 'be there 15 min early' : r.wait && !x.booked ? `wait ~${r.wait} min${x.xp ? ' Express' : r.typed ? '' : ' (guess)'}` : '', x.booked ? 'booked' : ''].filter(Boolean).join(' · ');
+    const sub = [zone(x.z)[0], x.k === 'show' ? 'be there 15 min early' : r.wait && !x.booked ? `wait ~${r.wait} min${x.xp ? ` ${FAST}` : r.typed ? '' : ' (guess)'}` : '', x.booked ? 'booked' : ''].filter(Boolean).join(' · ');
     return `<div class="prow2${r.pin ? ' pin' : ''}${next ? ' next' : ''}${r.late ? ' late' : ''}" data-row="${x.id}"${r.pin ? '' : ' data-flex="1"'}>
       <div class="prow2-top">
         <button type="button" class="prow2-main" data-popenplan="${x.id}" aria-expanded="${openPlan === x.id}">
@@ -419,7 +508,7 @@ export function parkScreen(ctx, arg) {
     const x = n.item;
     const w = waits[x ? x.id : n.id];
     const fresh = w && (Date.now() - w.at) / 60000 < FRESH;
-    const waitTxt = n.c[2] === 'show' ? 'show' : x && x.xp ? 'Express' : fresh ? (w.m >= 900 ? 'closed now' : `wait ${w.m} min (${ago(w.at)})`) : n.c[3][period(now)] ? `usually ~${Math.round(n.c[3][period(now)] * factor)} min` : 'no queue';
+    const waitTxt = n.c[2] === 'show' ? 'show' : x && x.xp ? FAST : fresh ? (w.m >= 900 ? 'closed now' : `wait ${w.m} min (${ago(w.at)})`) : n.c[3][period(now)] ? `usually ~${Math.round(n.c[3][period(now)] * factor)} min` : 'no queue';
     const locked = n.c[1] === 'snw' && !snwIn;
     const state = x && x.st === 'done' ? '<span class="ptag">✓ Done</span>' : x && x.booked ? `<span class="ptag booked">Booked ${esc(clock(toMin(x.at)))}</span>` : x && x.id === firstId ? '<span class="ptag xp">Next</span>' : locked ? '<span class="ptag">Needs entry</span>' : `<button type="button" class="chip" data-pnext="${n.id}">${x && !x.st ? 'Do next' : '+ Do next'}</button>`;
     return `<div class="pnear"><span class="pnear-w">${n.w <= 2 ? 'Here' : `${n.w} min`}</span><span class="grow"><b>${KIND[n.c[2]]} ${esc(n.c[0])}</b><small>${esc(zone(n.c[1])[0])} · ${esc(waitTxt)}${x && !x.st ? ' · on our plan' : ''}</small></span>${state}</div>`;
@@ -442,7 +531,7 @@ export function parkScreen(ctx, arg) {
           <div class="pedit-row">${PRI.map(([k, l]) => `<button type="button" class="chip${x.p === k ? ' on' : ''}" aria-pressed="${x.p === k}" data-ppri="${x.id}|${k}">${l}</button>`).join('')}</div>
           <label class="pedit-row"><span>Set time</span><input type="time" class="text-input ptime" data-ptime="${x.id}" value="${esc(x.at)}"> ${x.at ? `<button type="button" class="chip quiet" data-ptime-clear="${x.id}">No set time</button>` : ''}</label>
           <div class="pedit-row">
-            <button type="button" class="chip${x.xp ? ' on' : ''}" aria-pressed="${x.xp}" data-pxp="${x.id}">Express</button>
+            <button type="button" class="chip${x.xp ? ' on' : ''}" aria-pressed="${x.xp}" data-pxp="${x.id}">${FAST}</button>
             ${x.st ? `<button type="button" class="chip" data-pundo="${x.id}">Undo ${x.st === 'done' ? 'done' : 'skip'}</button>` : `<button type="button" class="chip" data-pdone="${x.id}">✓ Done</button><button type="button" class="chip" data-pskip="${x.id}">Skip</button>`}
             <button type="button" class="chip quiet" data-premove="${x.id}">Remove</button>
           </div>
@@ -480,13 +569,13 @@ export function parkScreen(ctx, arg) {
     </div>
     <div class="section"><p class="section-title">Close to us</p><p class="sub" style="margin:-4px 0 8px">Pick where you are. Nearest first; tap Do next to make it the next ride.</p>${zones}
       <div class="card pnears">${nearHtml || '<p class="empty" style="padding:14px">Nothing close by.</p>'}</div></div>
-    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Add them as you see them on signs or the USJ app; until then the plan guesses.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
-    <div class="section"><p class="section-title">Our list</p><p class="sub" style="margin:-4px 0 6px">Tap one to change it: Must do, a set time, Express, done or skip.</p>${listRows}${addForm}</div>
+    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Add them as you see them on signs or the ${P.app}; until then the plan guesses.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
+    <div class="section"><p class="section-title">Our list</p><p class="sub" style="margin:-4px 0 6px">Tap one to change it: Must do, a set time, ${FAST}, done or skip.</p>${listRows}${addForm}</div>
     <div class="section">
       <button class="btn light" type="button" data-pclaude="${date}">💬 Copy for Claude</button>
       <p class="sub" style="margin-top:8px">Copies where we're at, what's done and the waits. Paste it in a Claude chat for a second opinion.</p>
     </div>
-    <p class="small-print">Walking times and usual waits are rough guides. Times on the USJ app and signs win.</p>
+    <p class="small-print">Walking times and usual waits are rough guides. Times on the ${P.app} and signs win.</p>
     <div class="end-space"></div>
   </div>`;
 }
@@ -494,7 +583,7 @@ export function parkScreen(ctx, arg) {
 function why(c, fixed, leaveBy, here) {
   const bits = [];
   if (c.x.p === 'must') bits.push('On the must-do list.');
-  if (c.x.xp) bits.push('Express, so a short queue.');
+  if (c.x.xp) bits.push(`${FAST}, so a short queue.`);
   else if (c.saving >= 15) bits.push(`Queue is about ${c.saving} min shorter now than it will be later.`);
   if (c.w <= 3) bits.push('Right here, no long walk.');
   if (here === 'snw' && c.x.z === 'snw') bits.push('Finish Nintendo World first, you can\'t go back in.');
@@ -642,9 +731,9 @@ async function copyForClaude(date, btn) {
   const waits = readWaits(date);
   const meta = S.park(date).m || {};
   const now = nowMin();
-  const line = (x) => `- ${x.t} (${P.zones[x.z] ? P.zones[x.z][0] : x.z}${x.at ? `, ${x.booked ? 'booked' : 'set'} ${clock(toMin(x.at))}` : ''}${x.xp ? ', Express' : ''}${x.p !== 'want' ? `, ${x.p}` : ''})`;
+  const line = (x) => `- ${x.t} (${P.zones[x.z] ? P.zones[x.z][0] : x.z}${x.at ? `, ${x.booked ? 'booked' : 'set'} ${clock(toMin(x.at))}` : ''}${x.xp ? `, ${P.fast}` : ''}${x.p !== 'want' ? `, ${x.p}` : ''})`;
   const text = [
-    `Park day planner: ${day.name || P.name}, ${date}. It's ${clock(now)}. We're at ${(P.zones[meta.here] || P.zones[day.start || 'hollywood'])[0]}.`,
+    `Park day planner: ${day.name || P.name}, ${date}. It's ${clock(now)}. We're at ${(P.zones[meta.here] || P.zones[day.start || Object.keys(P.zones)[0]])[0]}.`,
     'There are 8 of us (ages 13 to 49). Please suggest what we should do next and a plan for the rest of the day.',
     '',
     'Still to do:', ...items.filter((x) => !x.st).map(line),

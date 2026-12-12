@@ -89,7 +89,7 @@ function daySteps(date) {
           ${s.time ? `<span class="ds-time">${esc(s.time)}</span>` : ''}
           <span class="ds-title">${esc(s.title)}</span>
           ${s.detail ? `<span class="ds-detail">${esc(s.detail)}</span>` : ''}
-          ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}</span>` : ''}
+          ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}${s.go.pics && s.go.pics.length ? ` · 📷 ${s.go.pics.length} photo${s.go.pics.length > 1 ? "s" : ""}` : ''}</span>` : ''}
           </span>${I.chevron(16)}</a>
           ${s.taxi ? taxiSlot(s.taxi) : ''}
           ${b && b.status === 'booked' && b.ticket ? `<a class="ds-tix" href="#/ticket/${b.ticket}">${I.qr(22)} Show ticket</a>` : ''}
@@ -153,6 +153,7 @@ function stepPage(arg) {
       <div class="row" style="gap:12px;margin-top:8px">${I.kindTile(s.kind, 52, true)}<div class="grow">${s.time ? `<p class="ds-time" style="font-size:15px">${esc(s.time)}</p>` : ''}<h1 style="font-size:22px">${esc(s.title)}</h1></div></div>
       ${s.detail ? `<p class="sub" style="font-size:15px;margin-top:10px">${esc(s.detail)}</p>` : ''}
     </div>
+    ${g && g.pics && g.pics.length ? `<div class="section"><p class="section-title">What it looks like</p><div class="step-pics">${g.pics.map(([src, cap], k) => `<figure class="step-pic"><a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(cap)}" loading="lazy"></a><figcaption><b>${k + 1}</b>${esc(cap)}</figcaption></figure>`).join('')}</div></div>` : ''}
     ${g ? `<div class="section">
       <div class="step-map" data-stepmap="${esc(j.id)}.${i}"></div>
       <div class="sm-key">${g.from ? `<span><i class="sm-dot from"></i>${esc(g.from[0])}</span>` : ''}<span><i class="sm-dot to"></i>${esc(g.to[0])}</span></div>
@@ -431,7 +432,7 @@ function journey(id) {
         <span class="time">${esc(s.time)}</span>
         <span class="title" style="margin-top:2px">${esc(s.title)}</span>
         <span class="detail">${esc(s.detail)}</span>
-        ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}</span>` : ''}
+        ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}${s.go.pics && s.go.pics.length ? ` · 📷 ${s.go.pics.length} photo${s.go.pics.length > 1 ? "s" : ""}` : ''}</span>` : ''}
         </span>${I.chevron(16)}</a>
         ${s.taxi ? taxiSlot(s.taxi) : ''}
         ${b ? (b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : `<div class="ticket-slot">${I.qr(40)}<p>Not booked yet. The booking number and QR code will show here once it is.</p></div>`) : ''}

@@ -1061,3 +1061,9 @@ h1,h2,h3,.head,.title,.section-title,.day-label { font-family: var(--head) !impo
 .pnear b { display: block; font-size: 15px; }
 .pnear small { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
 .pnear .chip { flex: none; min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+.step-pics { display: flex; flex-direction: column; gap: 14px; }
+.step-pic { margin: 0; background: var(--card, #fff); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.step-pic img { display: block; width: 100%; height: auto; }
+.step-pic figcaption { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px 12px; font-size: 15px; line-height: 1.4; }
+.step-pic figcaption b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #1A9E6B; color: #fff; display: grid; place-items: center; font-size: 13px; }

@@ -217,6 +217,8 @@ function simulate(P, day, items, waits, now, here, factor) {
 
 /* ---------- the family's own order ---------- */
 const isPinned = (x) => toMin(x.at) !== null && x.p !== 'maybe';
+// Booked rides have a 30 minute return window from the set time. Shows start on time.
+const lastIn = (f) => (toMin(f.win) !== null ? toMin(f.win) : toMin(f.at) + (f.booked ? 30 : 0));
 
 // The order the rules would pick, for when nobody has dragged anything yet (or after "Re-plan for me").
 function smartOrder(P, day, items, waits, now, here, factor) {
@@ -241,7 +243,7 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
     const w = walk(P, at, f.z);
     const s = Math.max(t + w, toMin(f.at));
     const wait = f.k === 'entry' || f.k === 'show' ? 0 : f.xp || f.booked ? XP_WAIT : 0;
-    rows.push({ x: f, start: s, wait, end: s + wait + f.d, walk: w, pin: true, leaveBy: toMin(f.at) - w - (f.k === 'show' ? 15 : 5) });
+    rows.push({ x: f, start: s, wait, end: s + wait + f.d, walk: w, pin: true, leaveBy: lastIn(f) - w - (f.k === 'show' ? 15 : 5), missed: s > lastIn(f) });
     placed.add(f.id); t = s + wait + f.d; at = f.z;
   };
   for (const x of flex) {
@@ -255,7 +257,7 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
     };
     calc();
     let f = nextPin();
-    while (f && end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) > toMin(f.at)) { placePin(f); calc(); f = nextPin(); }
+    while (f && end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) > lastIn(f)) { placePin(f); calc(); f = nextPin(); }
     const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && start - now < 30;
     rows.push({ x, start, wait, end, walk: w, typed });
     t = end; at = x.z;
@@ -405,7 +407,7 @@ export function parkScreen(ctx, arg) {
       <div class="prow2-top">
         <button type="button" class="prow2-main" data-popenplan="${x.id}" aria-expanded="${openPlan === x.id}">
           <span class="pt">${esc(clock(r.start))}</span>
-          <span class="grow">${next ? '<i class="pnext-tag">Next</i>' : ''}<b>${KIND[x.k]} ${esc(x.t)}</b><small>${esc(sub)}</small>${r.pin && r === firstPin && r.leaveBy - now < 90 ? `<small class="pleave">Leave by ${esc(clock(r.leaveBy))}</small>` : ''}</span>
+          <span class="grow">${next ? '<i class="pnext-tag">Next</i>' : ''}<b>${KIND[x.k]} ${esc(x.t)}</b><small>${esc(sub)}</small>${r.pin && lastIn(x) > toMin(x.at) ? `<small>Go any time ${esc(clock(toMin(x.at)))} to ${esc(clock(lastIn(x)))}</small>` : ''}${r.missed ? '<small class="pleave">⚠️ Runs past the return window</small>' : r.pin && r === firstPin && r.leaveBy - now < 90 ? `<small class="pleave">Leave by ${esc(clock(r.leaveBy))} at the latest</small>` : ''}</span>
         </button>
         ${r.pin ? '<span class="ppin" title="Set time">📌</span>' : `<span class="pgrip" data-grip="${x.id}" role="button" aria-label="Drag to move ${esc(x.t)}">≡</span>`}
       </div>

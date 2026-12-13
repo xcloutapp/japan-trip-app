@@ -388,20 +388,38 @@ export function wireDisney(app, ctx) {
   mountMap(app, ctx);
   if (app.dataset.ddWired) return;
   app.dataset.ddWired = '1';
-  let touch = null;
-  app.addEventListener('touchstart', (e) => { touch = e.target.closest('.dd-look') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-  app.addEventListener('touchend', (e) => {
-    const el = e.target.closest('.dd-look');
-    if (!touch || !el) return;
-    const dx = e.changedTouches[0].clientX - touch[0];
-    const dy = e.changedTouches[0].clientY - touch[1];
-    touch = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const date = el.dataset.look;
-    const n = things(ctx.T, date).length;
-    lookAt[date] = Math.max(0, Math.min(n - 1, (lookAt[date] || 0) + (dx < 0 ? 1 : -1)));
-    ctx.render();
-  }, { passive: true });
+  // Swipe through rides on "Have a look": the card follows the finger, then flies off to the next one.
+  let sw = null;
+  app.addEventListener('pointerdown', (e) => {
+    const look = e.target.closest('.dd-look');
+    const card = look && e.target.closest('.dd-stack');
+    if (!card || e.target.closest('a,button')) { sw = null; return; }
+    sw = { x: e.clientX, y: e.clientY, id: e.pointerId, card: card.querySelector('.dd-ride'), date: look.dataset.look, moved: false };
+  });
+  app.addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x;
+    const dy = e.clientY - sw.y;
+    if (!sw.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) sw.moved = true;
+    if (sw.moved && sw.card) { sw.card.style.transition = 'none'; sw.card.style.transform = `translateX(${dx}px) rotate(${dx / 25}deg)`; }
+  });
+  const endSwipe = (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const s2 = sw;
+    sw = null;
+    const dx = e.clientX - s2.x;
+    const n = things(ctx.T, s2.date).length;
+    const i = lookAt[s2.date] || 0;
+    const to = Math.max(0, Math.min(n - 1, i + (dx < 0 ? 1 : -1)));
+    if (!s2.moved || e.type === 'pointercancel' || Math.abs(dx) < 60 || to === i) {
+      if (s2.card) { s2.card.style.transition = 'transform .2s'; s2.card.style.transform = ''; }
+      return;
+    }
+    if (s2.card) { s2.card.style.transition = 'transform .15s ease-in'; s2.card.style.transform = `translateX(${dx < 0 ? -500 : 500}px) rotate(${dx < 0 ? -12 : 12}deg)`; }
+    setTimeout(() => { lookAt[s2.date] = to; ctx.render(); }, 140);
+  };
+  app.addEventListener('pointerup', endSwipe);
+  app.addEventListener('pointercancel', endSwipe);
   app.addEventListener('click', (e) => {
     const t = e.target.closest('[data-dd-pick],[data-dd-undo],[data-dd-phase],[data-dd-use],[data-dd-spin],[data-dd-pin],[data-dd-done],[data-dd-skip],[data-dd-next],[data-dd-zoom],[data-dd-me],[data-dd-close],[data-dd-look]');
     if (!t) return;

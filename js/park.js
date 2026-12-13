@@ -746,4 +746,5 @@ async function copyForClaude(date, btn) {
   catch { window.prompt('Copy this for Claude', text); }
 }
 
+export { PARKS };
 export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm };

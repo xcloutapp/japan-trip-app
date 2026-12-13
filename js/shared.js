@@ -252,6 +252,13 @@ export function setParkWait(date, id, w) {
   d.w = { ...(d.w || {}), [id]: JSON.stringify(w) };
   send(C.setFields('state/park', { [`${date}.w.${id}`]: d.w[id] }));
 }
+// Disney Day picks: what each of us thinks of each ride. v is 'm' must, 'l' really like, 't' if time, 'n' not fussed, '' to take it back.
+export function setPick(date, name, id, v) {
+  const d = parkDay(date);
+  d.p = { ...(d.p || {}) };
+  d.p[name] = { ...(d.p[name] || {}), [id]: v };
+  send(C.setFields('state/park', { [`${date}.p.${name}.${id}`]: v }));
+}
 export function setParkMeta(date, key, v) {
   const d = parkDay(date);
   d.m = { ...(d.m || {}), [key]: v };

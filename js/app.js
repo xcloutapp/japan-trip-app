@@ -11,6 +11,7 @@ import { budgetScreen, wireBudget } from './budget.js';
 import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, addScreen, hydrateTix } from './addtix.js';
 import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
 import { parkScreen, parkCard, wirePark, parkBusy } from './park.js';
+import { disneyScreen, wireDisney, disneyTile, autoUse } from './disney.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -246,6 +247,7 @@ function home() {
       <p class="now-s">${rest.map((r) => `${esc(r.title)} ${esc(r.time)}`).join(' · ')}${lobby.detail ? `<br>${esc(lobby.detail)}` : ''}</p>
     </a>` : ''}
     ${k ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
+    ${disneyTile({ T, esc, today })}
     ${during ? parkCard({ T, I, esc }, t) : ''}
     ${during ? todayTix(t) : ''}
     ${items.length || allDay.length ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
@@ -1894,6 +1896,7 @@ const BACK = {
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
 const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps, ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
+const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp });
 const parkCtx = () => ({ get T() { return T; }, esc, fmt, today, render });
 const tixCtx = () => ({ get T() { return T; }, S, esc, fmt, parse, iso, today, header, render, isGrownUp, shrink, sealBlob, openSealed, zoom, addSaveButton, flash, andList });
 const ideasCtx = () => ({ T, I, esc, fmt, header, hotelFor, today, render, zoom });
@@ -1901,7 +1904,7 @@ const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
 // Screens visited in this session, so Back returns to where you actually came from.
 const trail = [];
-const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', place: 'Place', ideas: 'Ideas', park: 'Park day', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', addticket: 'Add tickets', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
+const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', place: 'Place', ideas: 'Ideas', park: 'Park day', disney: 'Disney Day', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', addticket: 'Add tickets', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
 function track() {
   const h = location.hash || '#/home';
   if (['#/home', '#/days', '#/chat', '#/ideas', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
@@ -1922,14 +1925,16 @@ function render() {
   const screens = {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, suica: suicaGuide, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
-    place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg), park: () => parkScreen(parkCtx(), arg),
+    disney: () => disneyScreen(disneyCtx(), arg), place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg), park: () => parkScreen(parkCtx(), arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg), step: () => stepPage(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
   const [backTo, backLabel] = backFor(name, arg);
   const fab = ['home', 'chat', 'shout', 'diary', 'dinner', 'plans', 'tickets', 'ideas'].includes(name) || !backTo ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
-  app.innerHTML = fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
+  const full = name === 'disney'; // Disney Day is a little app of its own: no tabs, its own back button
+  document.documentElement.classList.toggle('dd-mode', full);
+  app.innerHTML = full ? view : fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
   hydrateTix();
@@ -1941,7 +1946,8 @@ function render() {
   if (name === 'map') wireMap(app, mapCtx());
   if (name === 'days') wireDays(app, daysCtx());
   if (name === 'step') wireStep(app);
-  if (name === 'park') wirePark(app, parkCtx());
+  if (name === 'park') { autoUse(T, today()); wirePark(app, parkCtx()); }
+  if (name === 'disney') { autoUse(T, today()); wireDisney(app, disneyCtx()); }
   if (name === 'budget') wireBudget(app, budgetCtx());
   if (['ideas', 'place', 'days'].includes(name)) hydrateIdeas(app, ideasCtx());
   if (inConvo() && chatPinned) { toBottom(); requestAnimationFrame(toBottom); }

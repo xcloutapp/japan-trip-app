@@ -1,4 +1,4 @@
-// Disney Day: #/disney/<date>[.look|.pick|.list|.spin|.map]
+// Disney Day: #/disney/<date>[.pick|.list|.spin|.map]
 // A little app of its own for each Disney park day. It moves through steps by itself:
 //   Pick: everyone rates each ride on their own phone (Must do / Really like / If we have time / Not fussed).
 //   Our list: once all of us have picked, the family leaderboard, how many fit in the day, and a spin for ties.
@@ -8,8 +8,46 @@
 import * as S from './shared.js';
 import { PARKS, dayPlan, markItem, clock } from './park.js';
 
-/* ---------- photos: free photos from Wikimedia Commons, saved as img/rides/<park>-<id>.jpg, with the credit their licence asks for ---------- */
-const PICS = {};
+/* ---------- photos: img/rides/<park>-<id>.jpg ---------- */
+// Photos Steve picked (13 Dec), credited to the site each came from.
+const PICS = {
+  'tds.frozen': 'Photo: note.com',
+  'tds.tower': 'Photo: ure.pia.co.jp',
+  'tds.journey': 'Photo: tokyodisneyresort.jp',
+  'tds.soaring': 'Photo: ameblo.jp',
+  'tds.indy': 'Photo: ameblo.jp',
+  'tds.toystory': 'Photo: tokyodisneyresort.jp',
+  'tds.peterpan': 'Photo: macaro-ni.jp',
+  'tds.believe': 'Photo: castel.jp',
+  'tds.raging': 'Photo: themeparkreview.com',
+  'tds.leagues': 'Photo: tokyodisneyresort.jp',
+  'tds.sindbad': 'Photo: tdrnavi.jp',
+  'tds.nemo': 'Photo: tokyodisneyresort.jp',
+  'tds.rapunzel': 'Photo: theqoo.net',
+  'tds.jubilee': 'Photo: news.livedoor.com',
+  'tds.christmas': 'Photo: wdwnt.com',
+  'tds.gyoza': 'Photo: murakichi.net',
+  'tds.tinkerbell': 'Photo: crank-in.net',
+  'tdl.beast': 'Photo: gltjp.com',
+  'tdl.bigthunder': 'Photo: gltjp.com',
+  'tdl.pirates': 'Photo: antonio.world.coocan.jp',
+  'tdl.haunted': 'Photo: raphafigs.com.br',
+  'tdl.pooh': 'Photo: commons.wikimedia.org',
+  'tdl.electrical': 'Photo: dtimes.jp',
+  'tdl.fireworks': 'Photo: tokyodisneyresort.jp',
+  'tdl.splash': 'Photo: getnews.jp',
+  'tdl.monsters': 'Photo: trip.com',
+  'tdl.jungle': 'Photo: touringplans.com',
+  'tdl.startours': 'Photo: tokyodisneyresort.jp',
+  'tdl.baymax': 'Photo: tokyodisneyresort.jp',
+  'tdl.canoes': 'Photo: tokyodisneyresort.jp',
+  'tdl.peterpan': 'Photo: ure.pia.co.jp',
+  'tdl.smallworld': 'Photo: tokyodisneyresort.jp',
+  'tdl.xmasparade': 'Photo: wdwnt.com',
+  'tdl.harmony': 'Photo: docomo.ne.jp',
+  'tdl.popcorn': 'Photo: pinterest.com',
+  'tdl.gadget': 'Photo: f.hatena.ne.jp'
+};
 
 /* ---------- drawings: one simple line picture per kind of ride (used when there's no photo) ---------- */
 const ICON = {
@@ -28,8 +66,8 @@ const ICON = {
 
 // How good each one is for our group (ages 14 to 49, no little kids): 3 top pick, 2 worth it, 1 only if time.
 const REC = {
-  tds: { frozen: 3, tower: 3, journey: 3, soaring: 3, indy: 3, toystory: 3, peterpan: 3, believe: 3, raging: 2, leagues: 2, sindbad: 2, nemo: 2, aquatopia: 2, rapunzel: 2, jubilee: 2, christmas: 2, gyoza: 2, tinkerbell: 1 },
-  tdl: { beast: 3, bigthunder: 3, pirates: 3, haunted: 3, pooh: 3, buzz: 3, electrical: 3, fireworks: 3, splash: 2, monsters: 2, jungle: 2, startours: 2, baymax: 2, canoes: 2, peterpan: 2, smallworld: 2, xmasparade: 2, harmony: 2, popcorn: 2, gadget: 1 }
+  tds: { frozen: 3, tower: 3, journey: 3, soaring: 3, indy: 3, toystory: 3, peterpan: 3, believe: 3, raging: 2, leagues: 2, sindbad: 2, nemo: 2, rapunzel: 2, jubilee: 2, christmas: 2, gyoza: 2, tinkerbell: 1 },
+  tdl: { beast: 3, bigthunder: 3, pirates: 3, haunted: 3, pooh: 3, electrical: 3, fireworks: 3, splash: 2, monsters: 2, jungle: 2, startours: 2, baymax: 2, canoes: 2, peterpan: 2, smallworld: 2, xmasparade: 2, harmony: 2, popcorn: 2, gadget: 1 }
 };
 const REC_LABEL = { 3: 'Top pick for us', 2: 'Worth it', 1: 'Only if time' };
 const recTag = (n) => (n ? `<span class="dd-rec r${n}">${'★'.repeat(n)}${'☆'.repeat(3 - n)} ${REC_LABEL[n]}</span>` : '');
@@ -50,7 +88,6 @@ const INFO = {
     tower: ['ghost', '#C9B6FF', 'A haunted hotel lift that drops, and drops again, in the dark.', 3, ['Big drops', 'Dark']],
     toystory: ['game', '#FFF07A', 'A giant midway game: shoot targets and battle each other for the top score.', 0, ['Score battle']],
     nemo: ['screen', '#7FD3FF', 'Ride along with Nemo in a "submarine" in front of a big screen.', 1, ['Screen', 'Motion']],
-    aquatopia: ['spin', '#9FE6C3', 'Spinning boats that seem to head for the waterfall. Silly fun.', 1, ['Spins', 'Splash']],
     jubilee: ['show', '#FFC93C', 'The 25th birthday show on the harbour, with boats and lots of characters.', 0, ['Show', '25th birthday']],
     christmas: ['show', '#FF9E9E', 'Christmas show on the harbour with Mickey and friends.', 0, ['Show', 'Christmas']],
     believe: ['fire', '#5C7CFA', 'The big night show on the water: lights, fire, fountains and music.', 0, ['Night show']],
@@ -69,7 +106,6 @@ const INFO = {
     peterpan: ['fly', '#B9F3C1', 'Fly over London in a pirate ship. Short and sweet.', 0, ['Gentle', 'Short']],
     smallworld: ['boat', '#FFD3C2', 'The famous slow boat ride, with Christmas songs this month.', 0, ['Gentle', 'Christmas']],
     startours: ['screen', '#D0D7E6', 'Star Wars flight simulator that shakes you about. Skip if you get queasy.', 1, ['Motion']],
-    buzz: ['game', '#C6B3FF', 'Shoot targets with Buzz Lightyear and battle each other for the top score.', 0, ['Score battle']],
     monsters: ['game', '#B5F06A', 'Torch tag in the dark: find the hidden monsters before they find you.', 0, ['Torch game']],
     gadget: ['coaster', '#FFD3C2', 'A tiny coaster that is over in a minute. A laugh with big people on it.', 1, ['Tiny', 'Short']],
     xmasparade: ['parade', '#FF9E9E', 'The Christmas parade with toys and characters. Only on in this season.', 0, ['Parade', 'Christmas']],
@@ -187,7 +223,7 @@ export function disneyScreen(ctx, arg = '') {
   const v = view || 'home';
   const top = `<div class="dd-days">${days.map((d) => `<a class="dd-day${d === date ? ' on' : ''}" href="#/disney/${d}"${d === date ? ' aria-current="page"' : ''}>${esc(T.parks[d].park === 'tds' ? 'DisneySea' : 'Disneyland')} ${nth(Number(d.slice(8)))}</a>`).join('')}</div>`;
   if (v === 'pick') return pickScreen(ctx, date, day);
-  if (v === 'look') return lookScreen(ctx, date, day);
+  if (v === 'look') return pickScreen(ctx, date, day); // old link
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
   if (v === 'map') return mapScreen(ctx, date, day);
@@ -217,8 +253,7 @@ function homeScreen(ctx, date, day, phase, top) {
         <b>${done ? 'All picked!' : 'Pick your rides'}</b>
         <span>${done ? 'Waiting for the others. You can still change yours.' : `${mine.of} rides and shows. About 3 minutes.`}</span>
         <span class="dd-bar"><i style="width:${mine ? Math.round((mine.n / mine.of) * 100) : 0}%"></i></span>
-        <span class="dd-go">${done ? 'Change my picks' : mine.n ? `Keep going (${mine.n} of ${mine.of})` : 'Start'}</span></a>
-        <a class="dd-btn" href="#/disney/${date}.look">Have a look at them all first</a>`
+        <span class="dd-go">${done ? 'Change my picks' : mine.n ? `Keep going (${mine.n} of ${mine.of})` : 'Start'}</span></a>`
       : `<a class="dd-big pink" href="#/me"><b>Who are you?</b><span>Tell the app who is holding this phone, then pick your rides.</span><span class="dd-go">Choose my name</span></a>`}
       <div class="dd-card"><p class="dd-h">Who's picked so far</p>
         <div class="dd-faces">${prog.map((p) => `<span class="dd-face${p.n >= p.of ? ' done' : ''}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join('')}</div>
@@ -259,19 +294,21 @@ function pickScreen(ctx, date, day) {
   const picks = picksOf(date);
   const mine = picks[me] || {};
   const n = list.filter((x) => mine[x.id]).length;
-  const x = list.find((t) => !mine[t.id]);
-  const head = `<div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<div class="grow"><p class="dd-title">Pick your rides</p><span class="dd-bar thin"><i style="width:${Math.round((n / list.length) * 100)}%"></i></span></div><b class="dd-count">${n} / ${list.length}</b></div>`;
-  if (!x) {
-    return `<div class="dd">${head}<div class="dd-body"><div class="dd-card"><p class="dd-h big">All picked!</p><p class="dd-sub">Tap one to change it.</p></div>
-      ${list.map((t) => `<div class="dd-row"><span class="dd-dot" style="background:${t.bg}">${icon(t.icon, 18)}</span><b class="grow">${esc(t.name)}</b>
-        <span class="dd-seg">${CHOICES.map(([k, , bg]) => `<button type="button" class="${mine[t.id] === k ? 'on' : ''}" style="--c:${bg}" data-dd-pick="${date}|${t.id}|${k}|stay" aria-pressed="${mine[t.id] === k}">${SHORT[k]}</button>`).join('')}</span></div>`).join('')}
-      <a class="dd-btn" href="#/disney/${date}">Done</a></div></div>`;
-  }
+  // Swipe moves between rides without voting; a button votes and moves on to the next one not picked yet.
+  if (lookAt[date] === undefined) lookAt[date] = Math.max(0, list.findIndex((t) => !mine[t.id]));
+  const i = Math.max(0, Math.min(list.length - 1, lookAt[date]));
+  lookAt[date] = i;
+  const x = list[i];
+  const all = n === list.length;
+  const head = `<div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<div class="grow"><p class="dd-title">${all ? 'All picked!' : 'Pick your rides'}</p><span class="dd-bar thin"><i style="width:${Math.round((n / list.length) * 100)}%"></i></span></div><b class="dd-count">${n} / ${list.length}</b></div>`;
   const others = people(T).filter((p) => p !== me && (picks[p] || {})[x.id]).map((p) => `<span class="dd-said" style="background:${COLOUR[picks[p][x.id]]}">${esc(p)}: ${SHORT[picks[p][x.id]]}</span>`).join('');
-  return `<div class="dd dd-pick">${head}
-    ${rideCard(ctx, day, x, others)}
-    <div class="dd-choices">${CHOICES.map(([k, label, bg]) => `<button type="button" style="background:${bg}" data-dd-pick="${date}|${x.id}|${k}">${label}</button>`).join('')}</div>
+  const arrow = (dir, label, path) => `<button type="button" class="dd-round" data-dd-look="${date}|${dir}" aria-label="${label}"${(dir < 0 ? i === 0 : i === list.length - 1) ? ' disabled' : ''}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<div class="dd dd-pick" data-look="${date}">${head}
+    <div class="dd-stack"><div class="dd-behind"></div>${rideCard(ctx, day, x, others)}</div>
+    <div class="dd-lookbar">${arrow(-1, 'Back one', 'M15 18l-6-6 6-6')}<span class="dd-note grow">${i + 1} of ${list.length} · swipe to look around</span>${arrow(1, 'Next one', 'M9 18l6-6-6-6')}</div>
+    <div class="dd-choices">${CHOICES.map(([k, label, bg]) => `<button type="button" class="${mine[x.id] === k ? 'on' : ''}" style="background:${bg}" aria-pressed="${mine[x.id] === k}" data-dd-pick="${date}|${x.id}|${k}">${mine[x.id] === k ? '✓ ' : ''}${label}</button>`).join('')}</div>
     ${flip && flip.date === date ? `<button class="dd-undo" type="button" data-dd-undo="1">↩ Undo ${esc(flip.name)}</button>` : ''}
+    ${all ? `<div class="dd-body"><a class="dd-btn pink" href="#/disney/${date}">Done</a></div>` : ''}
   </div>`;
 }
 
@@ -291,22 +328,7 @@ function rideCard(ctx, day, x, others = '') {
       </div></div>`;
 }
 
-// Flick through every ride before picking: no votes, just a look. Best ones for us come first.
-const lookAt = {};
-function lookScreen(ctx, date, day) {
-  const { T, esc } = ctx;
-  const list = things(T, date);
-  const i = Math.max(0, Math.min(list.length - 1, lookAt[date] || 0));
-  const x = list[i];
-  const mine = (picksOf(date)[S.me()] || {})[x.id];
-  const arrow = (dir, label, path) => `<button type="button" class="dd-round big" data-dd-look="${date}|${dir}" aria-label="${label}"${(dir < 0 ? i === 0 : i === list.length - 1) ? ' disabled' : ''}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
-  return `<div class="dd dd-look" data-look="${date}">
-    <div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<div class="grow"><p class="dd-title">Have a look</p><span class="dd-bar thin"><i style="width:${Math.round(((i + 1) / list.length) * 100)}%"></i></span></div><b class="dd-count">${i + 1} / ${list.length}</b></div>
-    <div class="dd-stack"><div class="dd-behind"></div>${rideCard(ctx, day, x, mine ? `<span class="dd-sub">You said</span><span class="dd-said" style="background:${COLOUR[mine]}">${SHORT[mine]}</span>` : '')}</div>
-    <div class="dd-lookbar">${arrow(-1, 'Back one', 'M15 18l-6-6 6-6')}<span class="dd-note grow">Swipe or tap the arrows</span>${arrow(1, 'Next one', 'M9 18l6-6-6-6')}</div>
-    <div class="dd-body"><a class="dd-btn${i === list.length - 1 ? ' pink big' : ''}" href="#/disney/${date}.pick">${i === list.length - 1 ? "Seen them all. Let's pick!" : 'Start picking'}</a></div>
-  </div>`;
-}
+const lookAt = {}; // which ride each day's Pick screen is showing
 
 function listScreen(ctx, date, day, phase) {
   const { T, esc, isGrownUp } = ctx;
@@ -388,10 +410,10 @@ export function wireDisney(app, ctx) {
   mountMap(app, ctx);
   if (app.dataset.ddWired) return;
   app.dataset.ddWired = '1';
-  // Swipe through rides on "Have a look": the card follows the finger, then flies off to the next one.
+  // Swipe through rides on Pick: the card follows the finger, then flies off to the next one.
   let sw = null;
   app.addEventListener('pointerdown', (e) => {
-    const look = e.target.closest('.dd-look');
+    const look = e.target.closest('.dd-pick');
     const card = look && e.target.closest('.dd-stack');
     if (!card || e.target.closest('a,button')) { sw = null; return; }
     sw = { x: e.clientX, y: e.clientY, id: e.pointerId, card: card.querySelector('.dd-ride'), date: look.dataset.look, moved: false };
@@ -432,13 +454,17 @@ export function wireDisney(app, ctx) {
       if (!me) return;
       const T = ctx.T;
       const x = things(T, date).find((y) => y.id === id);
-      const mine = (picksOf(date)[me] || {})[id];
-      S.setPick(date, me, id, stay && mine === v ? '' : v);
-      flip = stay ? null : { date, id, name: x ? x.name : 'that' };
+      S.setPick(date, me, id, v);
+      flip = { date, id, name: x ? x.name : 'that', at: lookAt[date] };
+      const list = things(T, date);
+      const now = picksOf(date)[me] || {};
+      const i = list.findIndex((y) => y.id === id);
+      const nxt = [...list.slice(i + 1), ...list.slice(0, i)].find((y) => !now[y.id]);
+      lookAt[date] = nxt ? list.indexOf(nxt) : Math.min(list.length - 1, i + 1);
       ctx.render();
       window.scrollTo(0, 0);
     } else if (d.ddUndo) {
-      if (flip && S.me()) S.setPick(flip.date, S.me(), flip.id, '');
+      if (flip && S.me()) { S.setPick(flip.date, S.me(), flip.id, ''); lookAt[flip.date] = flip.at; }
       flip = null;
       ctx.render();
     } else if (d.ddPhase) {
@@ -496,14 +522,14 @@ const LL = {
     jungle: [35.633978, 139.882393], tiki: [35.634166, 139.881513], bigthunder: [35.63264, 139.883659], splash: [35.630782, 139.882768],
     canoes: [35.630891, 139.883841], haunted: [35.630521, 139.882125], smallworld: [35.630477, 139.881159], peterpan: [35.631593, 139.881191],
     pooh: [35.630172, 139.880548], beast: [35.630455, 139.877919], baymax: [35.631244, 139.878938], gadget: [35.630695, 139.87875],
-    monsters: [35.633891, 139.878348], startours: [35.633586, 139.87816], buzz: [35.63264, 139.878616], popcorn: [35.633337, 139.880333],
+    monsters: [35.633891, 139.878348], startours: [35.633586, 139.87816], popcorn: [35.633337, 139.880333],
     xmasparade: [35.63315, 139.880226], harmony: [35.63315, 139.880226], electrical: [35.63315, 139.880226], fireworks: [35.63315, 139.880226]
   },
   tds: {
     gate: [35.627024, 139.888122], soaring: [35.627721, 139.885461], fortress: [35.625759, 139.885193], leagues: [35.626937, 139.884388],
     journey: [35.626108, 139.884528], gyoza: [35.625803, 139.884689], indy: [35.626588, 139.880612], raging: [35.627678, 139.880719],
     sindbad: [35.628768, 139.881792], genie: [35.62855, 139.88125], mermaid: [35.627024, 139.882436], tower: [35.623971, 139.888251],
-    toystory: [35.624451, 139.888787], steamer: [35.62465, 139.8871], nemo: [35.624974, 139.882489], aquatopia: [35.624538, 139.883026],
+    toystory: [35.624451, 139.888787], steamer: [35.62465, 139.8871], nemo: [35.624974, 139.882489],
     rapunzel: [35.628986, 139.879646], peterpan: [35.627809, 139.879003], tinkerbell: [35.62807, 139.8797], frozen: [35.629976, 139.877168],
     jubilee: [35.626152, 139.886105], christmas: [35.626152, 139.886105], believe: [35.626152, 139.886105], projection: [35.626152, 139.886105]
   }

@@ -1236,6 +1236,10 @@ html.dd-mode, html.dd-mode body, html.dd-mode #app { background: #DDEBFF; paddin
 .dd-lookbar { display: flex; align-items: center; gap: 10px; padding: 16px 16px 0; }
 .dd-round.big { width: 56px; height: 56px; box-shadow: 3px 3px 0 var(--o); }
 .dd-round:disabled { opacity: 0.35; box-shadow: none; }
-.dd-look { overflow-x: hidden; }
-.dd-look .dd-stack, .dd-look .dd-ride { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.dd-look .dd-ride img { -webkit-user-drag: none; pointer-events: none; }
+.dd-pick { overflow-x: hidden; }
+.dd-pick .dd-stack, .dd-pick .dd-ride { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.dd-pick .dd-ride img { -webkit-user-drag: none; pointer-events: none; }
+
+.dd-choices button.on { box-shadow: inset 0 0 0 4px #FFFFFF, 3px 3px 0 var(--o); }
+.dd-pick .dd-lookbar { padding-top: 12px; }
+.dd-pick .dd-choices { padding-top: 10px; }

@@ -143,9 +143,10 @@ function stepPage(arg) {
   const ll = (p) => `${p[1]},${p[2]}`;
   const dest = g && (g.to[3] || ll(g.to));
   const fly = g && g.mode === 'car' ? ['d', 'driving'] : g && g.mode === 'walk' ? ['w', 'walking'] : ['r', 'transit'];
-  const apple = g && g.from ? `https://maps.apple.com/?saddr=${encodeURIComponent(ll(g.from))}&daddr=${encodeURIComponent(dest)}&dirflg=${fly[0]}`
+  const boat = g && g.mode === 'boat';
+  const apple = g && g.from && !boat ? `https://maps.apple.com/?saddr=${encodeURIComponent(ll(g.from))}&daddr=${encodeURIComponent(dest)}&dirflg=${fly[0]}`
     : g ? `https://maps.apple.com/?q=${encodeURIComponent(dest)}&ll=${encodeURIComponent(ll(g.to))}` : `https://maps.apple.com/?q=${encodeURIComponent(s.title)}`;
-  const google = g && g.from ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ll(g.from))}&destination=${encodeURIComponent(dest)}&travelmode=${fly[1]}`
+  const google = g && g.from && !boat ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ll(g.from))}&destination=${encodeURIComponent(dest)}&travelmode=${fly[1]}`
     : g ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest)}` : '';
   return `<div class="screen step-screen">
     <div class="plain-head"></div>
@@ -164,7 +165,7 @@ function stepPage(arg) {
     ${g && g.how && g.how.length ? `<div class="section"><p class="section-title">Exactly what to do</p><ol class="step-how">${g.how.map((h) => `<li>${esc(h)}</li>`).join('')}</ol></div>` : ''}
     ${s.taxi || (b && b.status === 'booked' && b.ticket) ? `<div class="section">${s.taxi ? taxiSlot(s.taxi) : ''}${b && b.status === 'booked' && b.ticket ? `<a class="ticket-slot" href="#/ticket/${b.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the booking number and QR code.</p></a>` : ''}</div>` : ''}
     <div class="section"><div class="stack tight">
-      <a class="btn" href="${apple}" target="_blank" rel="noopener">${!g || !g.from ? 'Show it' : g.mode === 'walk' ? 'Walking directions' : g.mode === 'car' ? 'Driving route' : 'Train directions'} in Apple Maps ${I.external()}</a>
+      <a class="btn" href="${apple}" target="_blank" rel="noopener">${boat ? 'Show where it ends' : !g || !g.from ? 'Show it' : g.mode === 'walk' ? 'Walking directions' : g.mode === 'car' ? 'Driving route' : 'Train directions'} in Apple Maps ${I.external()}</a>
       ${google ? `<a class="btn ghost" href="${google}" target="_blank" rel="noopener">Or in Google Maps ${I.external()}</a>` : ''}
     </div>
     ${g ? '<p class="small-print">Apple Maps and Google Maps show the live walk, every turn and the next trains.</p>' : ''}</div>

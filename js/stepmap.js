@@ -32,7 +32,7 @@ export function drawStepMap(el, { pts, pins, mode, zoom }) {
   }
   const at = ([a, b]) => { const [x, y] = px(a, b, z); return [x - x0, y - y0]; };
   const line = pts.map(at).map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
-  const colour = mode === 'walk' ? '#E8473C' : mode === 'car' ? '#F08A24' : '#1E6FD9';
+  const colour = mode === 'walk' ? '#E8473C' : mode === 'car' ? '#F08A24' : mode === 'boat' ? '#0E9AA7' : '#1E6FD9';
   const route = pts.length > 1 ? `<polyline points="${line}" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><polyline points="${line}" fill="none" stroke="${colour}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"${mode === 'walk' ? ' stroke-dasharray="2 9"' : ''}/>` : '';
   // Labels: start and end first, then stations on the way only where there is room.
   const boxes = [];

@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612130339';
+const VERSION = '202612130350';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -72,10 +72,13 @@ const FILES = [
   "img/japan-map.json",
   "img/map-asia.json",
   "img/map-nsw.json",
+  "img/places/hz-boatmen.jpg",
+  "img/places/hz-train.jpg",
   "img/places/p-disneyland.jpg",
   "img/places/p-disneysea.jpg",
   "img/places/p-dotonbori.jpg",
   "img/places/p-fushimi.jpg",
+  "img/places/p-hozugawa.jpg",
   "img/places/p-kawaguchiko.jpg",
   "img/places/p-miyajima.jpg",
   "img/places/p-nintendo.jpg",

@@ -1,4 +1,4 @@
-// Disney Day: #/disney/<date>[.pick|.list|.spin|.map]
+// Disney Day: #/disney/<date>[.look|.pick|.list|.spin|.map]
 // A little app of its own for each Disney park day. It moves through steps by itself:
 //   Pick: everyone rates each ride on their own phone (Must do / Really like / If we have time / Not fussed).
 //   Our list: once all of us have picked, the family leaderboard, how many fit in the day, and a spin for ties.
@@ -25,6 +25,14 @@ const ICON = {
   fire: 'M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3',
   food: 'M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 6 0 8v10'
 };
+
+// How good each one is for our group (ages 14 to 49, no little kids): 3 top pick, 2 worth it, 1 only if time.
+const REC = {
+  tds: { frozen: 3, tower: 3, journey: 3, soaring: 3, indy: 3, toystory: 3, peterpan: 3, believe: 3, raging: 2, leagues: 2, sindbad: 2, nemo: 2, aquatopia: 2, rapunzel: 2, jubilee: 2, christmas: 2, gyoza: 2, tinkerbell: 1 },
+  tdl: { beast: 3, bigthunder: 3, pirates: 3, haunted: 3, pooh: 3, buzz: 3, electrical: 3, fireworks: 3, splash: 2, monsters: 2, jungle: 2, startours: 2, baymax: 2, canoes: 2, peterpan: 2, smallworld: 2, xmasparade: 2, harmony: 2, popcorn: 2, gadget: 1 }
+};
+const REC_LABEL = { 3: 'Top pick for us', 2: 'Worth it', 1: 'Only if time' };
+const recTag = (n) => (n ? `<span class="dd-rec r${n}">${'★'.repeat(n)}${'☆'.repeat(3 - n)} ${REC_LABEL[n]}</span>` : '');
 
 // The fun bits for each ride: [drawing, colour, what it's like, scary 0-3, extra tags]
 const INFO = {
@@ -91,8 +99,8 @@ function things(T, date) {
   const P = PARKS[day.park];
   return Object.entries(INFO[day.park]).filter(([id]) => P.things[id]).map(([id, x]) => {
     const c = P.things[id];
-    return { id, name: c[0], zone: (P.zones[c[1]] || ['', ''])[0], kind: c[2], usual: c[3], d: c[4], icon: x[0], bg: x[1], what: x[2], scary: x[3], tags: x[4] };
-  });
+    return { id, name: c[0], zone: (P.zones[c[1]] || ['', ''])[0], kind: c[2], usual: c[3], d: c[4], icon: x[0], bg: x[1], what: x[2], scary: x[3], tags: x[4], rec: (REC[day.park] || {})[id] || 0 };
+  }).map((x, i) => ({ x, i })).sort((a, b) => b.x.rec - a.x.rec || a.i - b.i).map((a) => a.x); // best ones first
 }
 
 function picksOf(date) {
@@ -179,6 +187,7 @@ export function disneyScreen(ctx, arg = '') {
   const v = view || 'home';
   const top = `<div class="dd-days">${days.map((d) => `<a class="dd-day${d === date ? ' on' : ''}" href="#/disney/${d}"${d === date ? ' aria-current="page"' : ''}>${esc(T.parks[d].park === 'tds' ? 'DisneySea' : 'Disneyland')} ${nth(Number(d.slice(8)))}</a>`).join('')}</div>`;
   if (v === 'pick') return pickScreen(ctx, date, day);
+  if (v === 'look') return lookScreen(ctx, date, day);
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
   if (v === 'map') return mapScreen(ctx, date, day);
@@ -208,7 +217,8 @@ function homeScreen(ctx, date, day, phase, top) {
         <b>${done ? 'All picked!' : 'Pick your rides'}</b>
         <span>${done ? 'Waiting for the others. You can still change yours.' : `${mine.of} rides and shows. About 3 minutes.`}</span>
         <span class="dd-bar"><i style="width:${mine ? Math.round((mine.n / mine.of) * 100) : 0}%"></i></span>
-        <span class="dd-go">${done ? 'Change my picks' : mine.n ? `Keep going (${mine.n} of ${mine.of})` : 'Start'}</span></a>`
+        <span class="dd-go">${done ? 'Change my picks' : mine.n ? `Keep going (${mine.n} of ${mine.of})` : 'Start'}</span></a>
+        <a class="dd-btn" href="#/disney/${date}.look">Have a look at them all first</a>`
       : `<a class="dd-big pink" href="#/me"><b>Who are you?</b><span>Tell the app who is holding this phone, then pick your rides.</span><span class="dd-go">Choose my name</span></a>`}
       <div class="dd-card"><p class="dd-h">Who's picked so far</p>
         <div class="dd-faces">${prog.map((p) => `<span class="dd-face${p.n >= p.of ? ' done' : ''}" title="${esc(p.name)}">${esc(initials(p.name))}</span>`).join('')}</div>
@@ -259,19 +269,42 @@ function pickScreen(ctx, date, day) {
   }
   const others = people(T).filter((p) => p !== me && (picks[p] || {})[x.id]).map((p) => `<span class="dd-said" style="background:${COLOUR[picks[p][x.id]]}">${esc(p)}: ${SHORT[picks[p][x.id]]}</span>`).join('');
   return `<div class="dd dd-pick">${head}
-    <div class="dd-stack"><div class="dd-behind"></div>
+    ${rideCard(ctx, day, x, others)}
+    <div class="dd-choices">${CHOICES.map(([k, label, bg]) => `<button type="button" style="background:${bg}" data-dd-pick="${date}|${x.id}|${k}">${label}</button>`).join('')}</div>
+    ${flip && flip.date === date ? `<button class="dd-undo" type="button" data-dd-undo="1">↩ Undo ${esc(flip.name)}</button>` : ''}
+  </div>`;
+}
+
+// One ride as a big card: picture, what it's like, how good it is for us, what the others said.
+function rideCard(ctx, day, x, others = '') {
+  const { esc } = ctx;
+  return `<div class="dd-stack"><div class="dd-behind"></div>
       <div class="dd-ride">
-        <div class="dd-pic${PICS[`${day.park}.${x.id}`] ? ' photo' : ''}" style="background:${x.bg}">${PICS[`${day.park}.${x.id}`] ? `<img src="img/rides/${day.park}-${x.id}.jpg" alt="" onerror="this.remove()"><small class="dd-credit">${esc(PICS[`${day.park}.${x.id}`])}</small>` : icon(x.icon, 130)}<span class="dd-pill white small">${esc(x.zone)}</span>
+        <div class="dd-pic${`${day.park}.${x.id}` in PICS ? ' photo' : ''}" style="background:${x.bg}">${`${day.park}.${x.id}` in PICS ? `<img src="img/rides/${day.park}-${x.id}.jpg" alt="" onerror="this.remove()">${PICS[`${day.park}.${x.id}`] ? `<small class="dd-credit">${esc(PICS[`${day.park}.${x.id}`])}</small>` : ''}` : icon(x.icon, 130)}<span class="dd-pill white small">${esc(x.zone)}</span>
           <a class="dd-watch" href="${watchUrl(day.park, x.name)}" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Watch the ride</a></div>
         <div class="dd-ride-t">
           <h2>${esc(x.name)}</h2>
           <p>${esc(x.what)}</p>
-          <div class="dd-tags">${x.kind === 'ride' ? scaryTag(x.scary) : ''}${x.tags.map((t) => `<span class="dd-tag">${esc(t)}</span>`).join('')}</div>
+          <div class="dd-tags">${recTag(x.rec)}${x.kind === 'ride' ? scaryTag(x.scary) : ''}${x.tags.map((t) => `<span class="dd-tag">${esc(t)}</span>`).join('')}</div>
           ${others ? `<div class="dd-tags"><span class="dd-sub">Already said</span>${others}</div>` : ''}
         </div>
-      </div></div>
-    <div class="dd-choices">${CHOICES.map(([k, label, bg]) => `<button type="button" style="background:${bg}" data-dd-pick="${date}|${x.id}|${k}">${label}</button>`).join('')}</div>
-    ${flip && flip.date === date ? `<button class="dd-undo" type="button" data-dd-undo="1">↩ Undo ${esc(flip.name)}</button>` : ''}
+      </div></div>`;
+}
+
+// Flick through every ride before picking: no votes, just a look. Best ones for us come first.
+const lookAt = {};
+function lookScreen(ctx, date, day) {
+  const { T, esc } = ctx;
+  const list = things(T, date);
+  const i = Math.max(0, Math.min(list.length - 1, lookAt[date] || 0));
+  const x = list[i];
+  const mine = (picksOf(date)[S.me()] || {})[x.id];
+  const arrow = (dir, label, path) => `<button type="button" class="dd-round big" data-dd-look="${date}|${dir}" aria-label="${label}"${(dir < 0 ? i === 0 : i === list.length - 1) ? ' disabled' : ''}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<div class="dd dd-look" data-look="${date}">
+    <div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<div class="grow"><p class="dd-title">Have a look</p><span class="dd-bar thin"><i style="width:${Math.round(((i + 1) / list.length) * 100)}%"></i></span></div><b class="dd-count">${i + 1} / ${list.length}</b></div>
+    <div class="dd-stack"><div class="dd-behind"></div>${rideCard(ctx, day, x, mine ? `<span class="dd-sub">You said</span><span class="dd-said" style="background:${COLOUR[mine]}">${SHORT[mine]}</span>` : '')}</div>
+    <div class="dd-lookbar">${arrow(-1, 'Back one', 'M15 18l-6-6 6-6')}<span class="dd-note grow">Swipe or tap the arrows</span>${arrow(1, 'Next one', 'M9 18l6-6-6-6')}</div>
+    <div class="dd-body"><a class="dd-btn${i === list.length - 1 ? ' pink big' : ''}" href="#/disney/${date}.pick">${i === list.length - 1 ? "Seen them all. Let's pick!" : 'Start picking'}</a></div>
   </div>`;
 }
 
@@ -355,11 +388,26 @@ export function wireDisney(app, ctx) {
   mountMap(app, ctx);
   if (app.dataset.ddWired) return;
   app.dataset.ddWired = '1';
+  let touch = null;
+  app.addEventListener('touchstart', (e) => { touch = e.target.closest('.dd-look') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  app.addEventListener('touchend', (e) => {
+    const el = e.target.closest('.dd-look');
+    if (!touch || !el) return;
+    const dx = e.changedTouches[0].clientX - touch[0];
+    const dy = e.changedTouches[0].clientY - touch[1];
+    touch = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const date = el.dataset.look;
+    const n = things(ctx.T, date).length;
+    lookAt[date] = Math.max(0, Math.min(n - 1, (lookAt[date] || 0) + (dx < 0 ? 1 : -1)));
+    ctx.render();
+  }, { passive: true });
   app.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-dd-pick],[data-dd-undo],[data-dd-phase],[data-dd-use],[data-dd-spin],[data-dd-pin],[data-dd-done],[data-dd-skip],[data-dd-next],[data-dd-zoom],[data-dd-me],[data-dd-close]');
+    const t = e.target.closest('[data-dd-pick],[data-dd-undo],[data-dd-phase],[data-dd-use],[data-dd-spin],[data-dd-pin],[data-dd-done],[data-dd-skip],[data-dd-next],[data-dd-zoom],[data-dd-me],[data-dd-close],[data-dd-look]');
     if (!t) return;
     const d = t.dataset;
     if (mapTap(d, ctx)) return;
+    if (d.ddLook) { const [date, dir] = d.ddLook.split('|'); lookAt[date] = (lookAt[date] || 0) + Number(dir); ctx.render(); return; }
     if (d.ddPick) {
       const [date, id, v, stay] = d.ddPick.split('|');
       const me = S.me();

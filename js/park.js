@@ -746,5 +746,33 @@ async function copyForClaude(date, btn) {
   catch { window.prompt('Copy this for Claude', text); }
 }
 
+
+// For the Disney Day map: the same plan the day planner shows, in order, plus where we are.
+export function dayPlan(T, date, todayStr) {
+  const day = dayInfo(T, date);
+  if (!day || !PARKS[day.park]) return null;
+  const P = PARKS[day.park];
+  const items = readItems(T, date);
+  const waits = readWaits(date);
+  const meta = S.park(date).m || {};
+  const opens = toMin(day.open) || 9 * 60;
+  const real = nowMin();
+  const preview = date !== todayStr || real < opens - 90;
+  const now = preview || real < opens ? opens : real;
+  const here = (!preview && meta.here) || day.start || Object.keys(P.zones)[0];
+  const factor = crowd(items, waits, now);
+  let saved = [];
+  try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
+  const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
+  const rows = planInOrder(P, day, items, waits, now, here, factor, order);
+  return { P, day, items, rows, here, now, preview, walkMin: (a, b) => walk(P, a, b) };
+}
+// Mark a plan item done ('done'), skipped ('skip') or back on ('').
+export function markItem(T, date, id, st) {
+  const x = readItems(T, date).find((i) => i.id === id);
+  if (!x) return;
+  save(date, x, { st });
+  if (st === 'done') S.setParkMeta(date, 'here', x.z);
+}
 export { PARKS };
 export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm };

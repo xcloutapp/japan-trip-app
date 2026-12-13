@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612130404';
+const VERSION = '202612130408';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -161,7 +161,9 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the phone's web cache, which can still hold the last version's files for 10 minutes
+  // (that made an update save old code under the new version's name).
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -225,7 +227,7 @@ self.addEventListener('notificationclick', (e) => {
 // Network first, but don't keep someone waiting on a slow phone signal: after a short wait,
 // use the copy saved on the phone (the network answer still updates it for next time).
 function fresh(req, key, wait) {
-  const net = fetch(req).then((res) => {
+  const net = fetch(req.mode === 'navigate' ? key : req, { cache: 'no-cache' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); }
     return res;
   });

@@ -1,4 +1,4 @@
-// Disney Day: #/disney/<date>[.pick|.list|.spin]
+// Disney Day: #/disney/<date>[.pick|.list|.spin|.map]
 // A little app of its own for each Disney park day. It moves through steps by itself:
 //   Pick: everyone rates each ride on their own phone (Must do / Really like / If we have time / Not fussed).
 //   Our list: once all of us have picked, the family leaderboard, how many fit in the day, and a spin for ties.
@@ -6,9 +6,12 @@
 // Finished steps get out of the way; a small "Our picks" link keeps them reachable.
 // Picks live in state/park <date>.p.<name>.<id>, next to the park planner's own fields.
 import * as S from './shared.js';
-import { PARKS } from './park.js';
+import { PARKS, dayPlan, markItem, clock } from './park.js';
 
-/* ---------- drawings: one simple line picture per kind of ride ---------- */
+/* ---------- photos: free photos from Wikimedia Commons, saved as img/rides/<park>-<id>.jpg, with the credit their licence asks for ---------- */
+const PICS = {};
+
+/* ---------- drawings: one simple line picture per kind of ride (used when there's no photo) ---------- */
 const ICON = {
   coaster: 'M2 19c3-9 6-13 9-9s4 7 7 1l4-6M2 19h20M6 19v-5M11 19v-8M16 19v-4',
   boat: 'M3 16c2 0 2-1.5 4.5-1.5S10 16 12 16s2-1.5 4.5-1.5S19 16 21 16M5 12h14l-2 3H7zM12 4v8M12 4l5 5h-5',
@@ -178,6 +181,7 @@ export function disneyScreen(ctx, arg = '') {
   if (v === 'pick') return pickScreen(ctx, date, day);
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
+  if (v === 'map') return mapScreen(ctx, date, day);
   return homeScreen(ctx, date, day, phase, top);
 }
 
@@ -219,12 +223,19 @@ function homeScreen(ctx, date, day, phase, top) {
       <p class="dd-note">On the morning of the ${nth(Number(date.slice(8)))} this turns into the day plan.</p>
       ${isGrownUp() ? `<button class="dd-btn ghost" type="button" data-dd-phase="${date}.pick">Parent: reopen picking</button>` : ''}`;
   } else if (phase === 'park') {
-    body = `<a class="dd-big green" href="#/park/${date}"><b>Let's go!</b><span>Our list is in the day planner: what's next, waits and walking.</span><span class="dd-go">Open the day plan</span></a>`;
+    const plan = dayPlan(T, date, today());
+    const r = plan && plan.rows[0];
+    body = r ? `<a class="dd-big green" href="#/disney/${date}.map">
+        <span class="dd-kicker dark">Next up · ${esc(clock(r.start))}</span><b>${esc(r.x.t)}</b>
+        <span>${esc(nextLine(plan, r))}</span>
+        <span class="dd-go">${MAP_PIN} Show me on the map</span></a>
+      <a class="dd-btn" href="#/park/${date}">The whole day plan</a>`
+      : `<a class="dd-big green" href="#/park/${date}"><b>All done!</b><span>Everything on our list is ticked off. Add more in the day plan.</span><span class="dd-go">Open the day plan</span></a>`;
   } else {
     body = '<div class="dd-card"><p class="dd-h">That was a good day.</p><p class="dd-sub">This Disney day is finished.</p></div>';
   }
   return `<div class="dd">${hero(ctx, date, day, badge)}${top}<div class="dd-body">${body}</div>
-    ${phase !== 'pick' ? `<div class="dd-foot"><a class="dd-link" href="#/disney/${date}.list">Our picks</a></div>` : ''}</div>`;
+    ${phase !== 'pick' ? `<div class="dd-foot">${phase === 'list' ? `<a class="dd-link" href="#/disney/${date}.map">Park map</a>` : ''}<a class="dd-link" href="#/disney/${date}.list">Our picks</a></div>` : ''}</div>`;
 }
 
 const nth = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -250,7 +261,7 @@ function pickScreen(ctx, date, day) {
   return `<div class="dd dd-pick">${head}
     <div class="dd-stack"><div class="dd-behind"></div>
       <div class="dd-ride">
-        <div class="dd-pic" style="background:${x.bg}">${icon(x.icon, 130)}<span class="dd-pill white small">${esc(x.zone)}</span>
+        <div class="dd-pic${PICS[`${day.park}.${x.id}`] ? ' photo' : ''}" style="background:${x.bg}">${PICS[`${day.park}.${x.id}`] ? `<img src="img/rides/${day.park}-${x.id}.jpg" alt="" onerror="this.remove()"><small class="dd-credit">${esc(PICS[`${day.park}.${x.id}`])}</small>` : icon(x.icon, 130)}<span class="dd-pill white small">${esc(x.zone)}</span>
           <a class="dd-watch" href="${watchUrl(day.park, x.name)}" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Watch the ride</a></div>
         <div class="dd-ride-t">
           <h2>${esc(x.name)}</h2>
@@ -341,12 +352,14 @@ export function autoUse(T, today) {
 
 /* ---------- taps ---------- */
 export function wireDisney(app, ctx) {
+  mountMap(app, ctx);
   if (app.dataset.ddWired) return;
   app.dataset.ddWired = '1';
   app.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-dd-pick],[data-dd-undo],[data-dd-phase],[data-dd-use],[data-dd-spin]');
+    const t = e.target.closest('[data-dd-pick],[data-dd-undo],[data-dd-phase],[data-dd-use],[data-dd-spin],[data-dd-pin],[data-dd-done],[data-dd-skip],[data-dd-next],[data-dd-zoom],[data-dd-me],[data-dd-close]');
     if (!t) return;
     const d = t.dataset;
+    if (mapTap(d, ctx)) return;
     if (d.ddPick) {
       const [date, id, v, stay] = d.ddPick.split('|');
       const me = S.me();
@@ -407,4 +420,246 @@ export function disneyTile(ctx) {
   const sub = phase === 'park' ? 'Today! Tap for what\'s next.' : phase === 'list' ? 'Our list is in. See what made it.' : mine && mine.n >= mine.of ? 'You\'ve picked. Waiting for the others.' : 'Pick your rides for the day.';
   return `<div class="section"><a class="dd-tile" href="#/disney/${date}"><img src="${day.park === 'tds' ? 'img/places/p-disneysea.jpg' : 'img/places/p-disneyland.jpg'}" alt="">
     <span class="grow"><b>Disney Day</b><small>${esc(PARKS[day.park].name)} · ${Number(date.slice(8))} Dec</small><small>${esc(sub)}</small></span><span class="dd-go small">Open</span></a></div>`;
+}
+
+/* ---------- park map: the real street map, our plan as numbered pins, and a blue dot for us ---------- */
+// Where each ride is, read off OpenStreetMap (13 Dec). Things not listed sit in the middle of their land.
+const LL = {
+  tdl: {
+    gate: [35.635081, 139.878938], bazaar: [35.634297, 139.879743], castle: [35.632103, 139.88073], pirates: [35.634763, 139.881374],
+    jungle: [35.633978, 139.882393], tiki: [35.634166, 139.881513], bigthunder: [35.63264, 139.883659], splash: [35.630782, 139.882768],
+    canoes: [35.630891, 139.883841], haunted: [35.630521, 139.882125], smallworld: [35.630477, 139.881159], peterpan: [35.631593, 139.881191],
+    pooh: [35.630172, 139.880548], beast: [35.630455, 139.877919], baymax: [35.631244, 139.878938], gadget: [35.630695, 139.87875],
+    monsters: [35.633891, 139.878348], startours: [35.633586, 139.87816], buzz: [35.63264, 139.878616], popcorn: [35.633337, 139.880333],
+    xmasparade: [35.63315, 139.880226], harmony: [35.63315, 139.880226], electrical: [35.63315, 139.880226], fireworks: [35.63315, 139.880226]
+  },
+  tds: {
+    gate: [35.627024, 139.888122], soaring: [35.627721, 139.885461], fortress: [35.625759, 139.885193], leagues: [35.626937, 139.884388],
+    journey: [35.626108, 139.884528], gyoza: [35.625803, 139.884689], indy: [35.626588, 139.880612], raging: [35.627678, 139.880719],
+    sindbad: [35.628768, 139.881792], genie: [35.62855, 139.88125], mermaid: [35.627024, 139.882436], tower: [35.623971, 139.888251],
+    toystory: [35.624451, 139.888787], steamer: [35.62465, 139.8871], nemo: [35.624974, 139.882489], aquatopia: [35.624538, 139.883026],
+    rapunzel: [35.628986, 139.879646], peterpan: [35.627809, 139.879003], tinkerbell: [35.62807, 139.8797], frozen: [35.629976, 139.877168],
+    jubilee: [35.626152, 139.886105], christmas: [35.626152, 139.886105], believe: [35.626152, 139.886105], projection: [35.626152, 139.886105]
+  }
+};
+const MAP_PIN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const TILE = 256;
+const ZOOMS = [16, 17, 18];
+const px = (lat, lon, z) => {
+  const n = 2 ** z * TILE;
+  const s = Math.sin((lat * Math.PI) / 180);
+  return [((lon + 180) / 360) * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+};
+const metres = ([a, b], [c, d]) => {
+  const k = Math.PI / 180;
+  const x = (d - b) * k * Math.cos(((a + c) / 2) * k);
+  return Math.hypot(x, (c - a) * k) * 6371000;
+};
+
+const map = { z: 17, sel: '', date: '', gps: null, watch: null, err: '', scroll: null };
+
+// Where a plan item is: its own spot, else the middle of its land.
+function spot(park, x) {
+  const ll = LL[park];
+  if (ll[x.cat || x.id]) return ll[x.cat || x.id];
+  const P = PARKS[park];
+  const pts = Object.entries(P.things).filter(([id, c]) => c[1] === x.z && ll[id]).map(([id]) => ll[id]);
+  if (!pts.length) return ll.gate;
+  return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+}
+const inPark = (park, g) => g && metres(g, LL[park].gate) < 1500;
+function walkTo(plan, r) {
+  const g = map.gps;
+  if (inPark(plan.day.park, g)) return Math.max(1, Math.round((metres(g, spot(plan.day.park, r.x)) * 1.35) / 65));
+  return r.walk;
+}
+function nextLine(plan, r) {
+  const x = r.x;
+  const w = walkTo(plan, r);
+  return [
+    PARKS[plan.day.park].zones[x.z] ? PARKS[plan.day.park].zones[x.z][0] : '',
+    w ? `walk ~${w} min${inPark(plan.day.park, map.gps) ? ' from you' : ''}` : 'right here',
+    x.k === 'show' ? 'be there 15 min early' : x.booked ? 'booked' : r.wait ? `wait ~${r.wait} min${x.xp ? ' Premier Access' : r.typed ? '' : ' (guess)'}` : ''
+  ].filter(Boolean).join(' · ');
+}
+
+function mapScreen(ctx, date, day) {
+  const { T, esc, today } = ctx;
+  const plan = dayPlan(T, date, today());
+  if (map.date !== date) { map.date = date; map.sel = ''; map.scroll = null; }
+  const park = day.park;
+  const z = map.z;
+  // The map covers the whole park with a little room round the edge.
+  const all = Object.values(LL[park]).map(([a, b]) => px(a, b, z));
+  const pad = 70 * 2 ** (z - 16);
+  const x0 = Math.min(...all.map((p) => p[0])) - pad;
+  const y0 = Math.min(...all.map((p) => p[1])) - pad;
+  const W = Math.round(Math.max(...all.map((p) => p[0])) + pad - x0);
+  const H = Math.round(Math.max(...all.map((p) => p[1])) + pad - y0);
+  const at = (ll) => { const [x, y] = px(ll[0], ll[1], z); return [Math.round(x - x0), Math.round(y - y0)]; };
+  let tiles = '';
+  for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x0 + W) / TILE); tx++) {
+    for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y0 + H) / TILE); ty++) {
+      tiles += `<img class="ddm-tile" alt="" src="https://tile.openstreetmap.org/${z}/${tx}/${ty}.png" style="left:${Math.round(tx * TILE - x0)}px;top:${Math.round(ty * TILE - y0)}px">`;
+    }
+  }
+  const rows = plan ? plan.rows.filter((r) => !r.late || r === plan.rows[0]) : [];
+  const done = plan ? plan.items.filter((x) => x.st === 'done') : [];
+  const big = z >= 18;
+  // Pins: done ones grey, the plan numbered in order, next one big and pink. Later pins drawn first so earlier ones sit on top.
+  // Pins on the same spot (shows on the parade route) fan out round it so each can be tapped.
+  const taken = [];
+  const place = (x) => {
+    let [l, t] = at(spot(park, x));
+    for (let k = 0; k < 12 && taken.some(([a, b]) => Math.hypot(a - l, b - t) < 30); k++) {
+      const a = (k * Math.PI) / 3;
+      const rr = 32 * (1 + Math.floor(k / 6));
+      [l, t] = at(spot(park, x));
+      l += Math.round(Math.cos(a) * rr); t += Math.round(Math.sin(a) * rr);
+    }
+    taken.push([l, t]);
+    return [l, t];
+  };
+  const order = [...rows.map((r) => r.x), ...done];
+  const where = Object.fromEntries(order.map((x) => [x.id, place(x)]));
+  const short = (t) => t.replace(/ \(.*\)/, '');
+  const pin = (x, cls, label, name) => {
+    const [l, t] = where[x.id];
+    return `<button type="button" class="ddm-pin ${cls}${map.sel === x.id ? ' sel' : ''}${l > W - 180 ? ' left' : ''}" style="left:${l}px;top:${t}px" data-dd-pin="${x.id}" aria-label="${esc(x.t)}"><i>${label}</i>${name ? `<span>${esc(short(x.t))}</span>` : ''}</button>`;
+  };
+  const pins = [
+    ...done.map((x) => pin(x, 'done', '✓', false)),
+    ...rows.map((r, i) => ({ r, i })).reverse().map(({ r, i }) => pin(r.x, `${i === 0 ? 'next' : ''}${r.x.k === 'show' ? ' show' : ''}`, i + 1, i === 0 || big || map.sel === r.x.id))
+  ].join('');
+  const [gx, gy] = at(LL[park].gate);
+  const gate = `<span class="ddm-gate" style="left:${gx}px;top:${gy}px">Entrance</span>`;
+  const sel = map.sel && plan && (rows.find((r) => r.x.id === map.sel) || (done.find((x) => x.id === map.sel) && { x: done.find((x) => x.id === map.sel), doneAlready: true }));
+  const n = sel ? rows.indexOf(sel) : -1;
+  const r0 = rows[0];
+  const card = sel ? `<div class="ddm-card">
+      <button type="button" class="ddm-x" data-dd-close="1" aria-label="Close">✕</button>
+      <p class="dd-kicker dark">${sel.doneAlready ? 'Done ✓' : n === 0 ? `Next up · ${esc(clock(sel.start))}` : `Number ${n + 1} · about ${esc(clock(sel.start))}`}</p>
+      <p class="ddm-t">${esc(sel.x.t)}</p>
+      ${sel.doneAlready ? '' : `<p class="ddm-s" id="ddwalk" data-id="${sel.x.id}">${esc(nextLine(plan, sel))}</p>
+      <div class="ddm-btns">${n === 0 ? `<button type="button" class="dd-btn pink" data-dd-done="${sel.x.id}">✓ Done</button>` : sel.pin ? '' : `<button type="button" class="dd-btn pink" data-dd-next="${sel.x.id}">Do this next</button>`}<button type="button" class="dd-btn" data-dd-skip="${sel.x.id}">Skip</button></div>`}
+    </div>`
+    : r0 ? `<div class="ddm-card">
+      <p class="dd-kicker dark">Next up · ${esc(clock(r0.start))}${plan.preview ? ' (on the day)' : ''}</p>
+      <p class="ddm-t">${esc(r0.x.t)}</p>
+      <p class="ddm-s" id="ddwalk" data-id="${r0.x.id}">${esc(nextLine(plan, r0))}</p>
+      <div class="ddm-btns"><button type="button" class="dd-btn pink" data-dd-done="${r0.x.id}">✓ Done</button><a class="dd-btn" href="#/park/${date}">Whole plan</a></div>
+    </div>`
+    : `<div class="ddm-card"><p class="ddm-t">Nothing left on the plan</p><p class="ddm-s">Add more in the day plan.</p><a class="dd-btn" href="#/park/${date}">Open the day plan</a></div>`;
+  return `<div class="dd ddm">
+    <div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<h1 class="dd-title grow">${esc(PARKS[park].name)}</h1>
+      <button type="button" class="dd-round" data-dd-zoom="-1" aria-label="Zoom out"${z <= ZOOMS[0] ? ' disabled' : ''}>−</button><button type="button" class="dd-round" data-dd-zoom="1" aria-label="Zoom in"${z >= ZOOMS[ZOOMS.length - 1] ? ' disabled' : ''}>+</button></div>
+    <div class="ddm-wrap">
+      <div class="ddm-scroll" id="ddmap" data-park="${park}" data-x0="${x0}" data-y0="${y0}" data-z="${z}">
+        <div class="ddm-board" style="width:${W}px;height:${H}px">${tiles}${gate}${pins}<span class="ddm-me" id="ddme" hidden></span></div>
+      </div>
+      <button type="button" class="ddm-find" data-dd-me="1">${MAP_PIN}<span id="ddmetxt">Find me</span></button>
+      <p class="ddm-credit">© OpenStreetMap contributors</p>
+    </div>
+    ${card}
+  </div>`;
+}
+
+// After each draw: keep the scroll where it was, and keep the blue dot going while the map is open.
+function mountMap(app, ctx) {
+  const el = app.querySelector('#ddmap');
+  if (!el) {
+    if (map.watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(map.watch);
+    map.watch = null;
+    return;
+  }
+  const centre = (ll) => {
+    const [x, y] = px(ll[0], ll[1], Number(el.dataset.z));
+    el.scrollLeft = x - Number(el.dataset.x0) - el.clientWidth / 2;
+    el.scrollTop = y - Number(el.dataset.y0) - el.clientHeight / 2;
+  };
+  const park = el.dataset.park;
+  if (map.scroll && map.scroll.z === map.z && !map.toNext) { el.scrollLeft = map.scroll.l; el.scrollTop = map.scroll.t; }
+  else {
+    const plan = dayPlan(ctx.T, map.date, ctx.today());
+    const focus = map.toNext && plan && plan.rows[0] ? spot(park, plan.rows[0].x) : map.scroll && map.scroll.ll ? map.scroll.ll : inPark(park, map.gps) ? map.gps : plan && plan.rows[0] ? spot(park, plan.rows[0].x) : LL[park].gate;
+    centre(focus);
+    map.toNext = false;
+  }
+  const remember = () => {
+    const z = Number(el.dataset.z);
+    const n = 2 ** z * TILE;
+    const cx = el.scrollLeft + el.clientWidth / 2 + Number(el.dataset.x0);
+    const cy = el.scrollTop + el.clientHeight / 2 + Number(el.dataset.y0);
+    const lon = (cx / n) * 360 - 180;
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * cy) / n))) * 180) / Math.PI;
+    map.scroll = { z, l: el.scrollLeft, t: el.scrollTop, ll: [lat, lon] };
+  };
+  el.addEventListener('scroll', remember, { passive: true });
+  remember();
+  el.querySelectorAll('.ddm-tile').forEach((i) => i.addEventListener('error', () => { i.style.visibility = 'hidden'; }));
+  const draw = () => {
+    const dot = app.querySelector('#ddme');
+    const txt = app.querySelector('#ddmetxt');
+    if (!dot) return;
+    if (map.err) { if (txt) txt.textContent = map.err; }
+    const g = map.gps;
+    if (!g) { dot.hidden = true; return; }
+    if (!inPark(park, g)) { dot.hidden = true; if (txt) txt.textContent = 'Not in the park yet'; return; }
+    const z = Number(el.dataset.z);
+    const [x, y] = px(g[0], g[1], z);
+    const mpp = (156543.03 * Math.cos((g[0] * Math.PI) / 180)) / 2 ** z;
+    dot.hidden = false;
+    dot.style.left = `${Math.round(x - Number(el.dataset.x0))}px`;
+    dot.style.top = `${Math.round(y - Number(el.dataset.y0))}px`;
+    dot.style.setProperty('--acc', `${Math.max(18, Math.min(220, ((g[2] || 20) / mpp) * 2))}px`);
+    if (txt) txt.textContent = 'Find me';
+    const w = app.querySelector('#ddwalk');
+    if (w) {
+      const plan = dayPlan(ctx.T, map.date, ctx.today());
+      const r = plan && plan.rows.find((y2) => y2.x.id === w.dataset.id);
+      if (r) w.textContent = nextLine(plan, r);
+    }
+  };
+  map.redraw = draw;
+  map.remember = remember;
+  map.centre = centre;
+  draw();
+  if (map.watch === null && navigator.geolocation) {
+    map.watch = navigator.geolocation.watchPosition(
+      (p) => { map.gps = [p.coords.latitude, p.coords.longitude, p.coords.accuracy]; map.err = ''; if (map.redraw) map.redraw(); },
+      (e) => { map.err = e.code === 1 ? 'Location is off' : 'Finding you…'; if (map.redraw) map.redraw(); },
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 }
+    );
+  }
+}
+
+function mapTap(d, ctx) {
+  const date = map.date;
+  if (map.remember && document.getElementById('ddmap')) map.remember();
+  if (d.ddPin) { map.sel = map.sel === d.ddPin ? '' : d.ddPin; ctx.render(); return true; }
+  if (d.ddClose) { map.sel = ''; ctx.render(); return true; }
+  if (d.ddZoom) {
+    const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(map.z) + Number(d.ddZoom)));
+    map.z = ZOOMS[i];
+    ctx.render();
+    return true;
+  }
+  if (d.ddMe) {
+    if (!navigator.geolocation) { map.err = 'No location on this phone'; if (map.redraw) map.redraw(); return true; }
+    if (inPark(ctx.T.parks[date].park, map.gps)) map.centre(map.gps);
+    else if (map.redraw) map.redraw();
+    return true;
+  }
+  if (d.ddDone) { markItem(ctx.T, date, d.ddDone, 'done'); map.sel = ''; map.toNext = true; ctx.render(); return true; }
+  if (d.ddSkip) { markItem(ctx.T, date, d.ddSkip, 'skip'); map.sel = ''; map.toNext = true; ctx.render(); return true; }
+  if (d.ddNext) {
+    const plan = dayPlan(ctx.T, date, ctx.today());
+    const ids = plan.rows.filter((r) => !r.pin).map((r) => r.x.id);
+    S.setParkMeta(date, 'order', JSON.stringify([d.ddNext, ...ids.filter((i) => i !== d.ddNext)]));
+    map.sel = '';
+    map.toNext = true;
+    ctx.render();
+    return true;
+  }
+  return false;
 }

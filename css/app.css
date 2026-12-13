@@ -1189,3 +1189,45 @@ html.dd-mode, html.dd-mode body, html.dd-mode #app { background: #DDEBFF; paddin
 .dd-tile img { width: 72px; height: 72px; flex: none; border-radius: 16px; border: 2.5px solid #14213D; object-fit: cover; }
 .dd-tile b { display: block; font-family: var(--head); font-weight: 900; font-size: 21px; }
 .dd-tile small { display: block; font-size: 13px; font-weight: 600; }
+
+/* Disney Day park map */
+.ddm { display: flex; flex-direction: column; height: 100vh; height: 100dvh; padding-bottom: 0; }
+.ddm .dd-top { padding-bottom: 10px; }
+.ddm .dd-top .dd-round { font-family: var(--head); font-weight: 900; font-size: 26px; line-height: 1; }
+.ddm .dd-top .dd-round:disabled { opacity: 0.35; }
+.dd-kicker.dark { color: #4A5875; font-size: 13px; margin: 0; }
+.ddm-wrap { position: relative; flex: 1; min-height: 0; margin: 0 12px; border-radius: 22px; border: 2.5px solid var(--o); overflow: hidden; background: #EEF0E8; }
+.ddm-scroll { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.ddm-board { position: relative; }
+.ddm-tile { position: absolute; width: 256px; height: 256px; user-select: none; -webkit-user-drag: none; filter: saturate(0.85); }
+.ddm-pin { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; z-index: 2; }
+.ddm-pin i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #FFFFFF; border: 2.5px solid var(--o); box-shadow: 2px 2px 0 var(--o); display: flex; align-items: center; justify-content: center; font-style: normal; font-family: var(--head); font-weight: 900; font-size: 14px; color: var(--o); }
+.ddm-pin span { position: absolute; left: 34px; white-space: nowrap; padding: 2px 8px; border-radius: 10px; background: #FFFFFF; border: 2px solid var(--o); font-family: var(--head); font-weight: 900; font-size: 13px; color: var(--o); }
+.ddm-pin.show i { background: #FFC93C; }
+.ddm-pin.done i { width: 24px; height: 24px; background: #C9D3E6; border-color: #7A869E; box-shadow: none; color: #4A5875; font-size: 12px; }
+.ddm-pin.done { z-index: 1; }
+.ddm-pin.next { z-index: 4; }
+.ddm-pin.next i { width: 44px; height: 44px; font-size: 20px; background: #FF5D8F; box-shadow: 3px 3px 0 var(--o); animation: ddpulse 1.6s ease-in-out infinite; }
+.ddm-pin.next span { left: 48px; font-size: 15px; background: #FF5D8F; }
+.ddm-pin.sel { z-index: 5; }
+.ddm-pin.sel i { outline: 4px solid #FFFFFF; }
+@keyframes ddpulse { 50% { transform: scale(1.08); } }
+.ddm-gate { position: absolute; transform: translate(-50%, -50%); padding: 3px 9px; border-radius: 10px; background: var(--o); color: #FFFFFF; font-family: var(--head); font-weight: 900; font-size: 12px; z-index: 1; }
+.ddm-me { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #1E6FD9; border: 3px solid #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,0.4); z-index: 6; pointer-events: none; }
+.ddm-me::before { content: ''; position: absolute; left: 50%; top: 50%; width: var(--acc, 40px); height: var(--acc, 40px); transform: translate(-50%, -50%); border-radius: 50%; background: rgba(30,111,217,0.16); border: 1px solid rgba(30,111,217,0.4); }
+.ddm-find { position: absolute; right: 10px; bottom: 26px; z-index: 7; min-height: 44px; padding: 0 14px 0 10px; border-radius: 22px; border: 2.5px solid var(--o); background: #FFFFFF; box-shadow: 3px 3px 0 var(--o); display: flex; align-items: center; gap: 6px; font-family: var(--head); font-weight: 900; font-size: 14px; color: #1E6FD9; }
+.ddm-credit { position: absolute; left: 8px; bottom: 4px; margin: 0; z-index: 7; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,0.85); font-size: 10px; color: #4A5875; }
+.ddm-card { position: relative; margin: 10px 12px calc(10px + var(--safe-bottom)); padding: 12px 14px; border-radius: 22px; background: #FFFFFF; border: 2.5px solid var(--o); box-shadow: 4px 4px 0 var(--o); }
+.ddm-t { margin: 2px 0 0; font-family: var(--head); font-weight: 900; font-size: 22px; line-height: 1.1; padding-right: 36px; }
+.ddm-s { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: #2C3A57; }
+.ddm-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.ddm-btns .dd-btn { min-height: 50px; }
+.ddm-x { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--o); background: #FFFFFF; font-weight: 900; color: var(--o); }
+.dd-big .dd-kicker.dark { color: var(--o); }
+.dd-go svg { margin-right: 6px; }
+.dd-foot { gap: 10px; }
+.ddm { animation: none; }
+.ddm-pin.left span { left: auto; right: 34px; }
+.ddm-pin.next.left span { right: 48px; }
+.dd-pic.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dd-credit { position: absolute; left: 10px; bottom: 6px; max-width: 52%; padding: 1px 6px; border-radius: 6px; background: rgba(20,33,61,0.6); color: #FFFFFF; font-size: 9px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

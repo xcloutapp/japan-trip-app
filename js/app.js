@@ -1923,7 +1923,7 @@ function backFor(name, arg) {
   if (name === 'budget' && arg) { // inside Trip money, Back goes to the Trip money page you came from, not out to Settings
     const here = `#/budget/${arg}`;
     const up = [...trail.slice(0, -1)].reverse().find((h) => h.startsWith('#/budget') && h !== here && h !== '#/budget/add');
-    return up ? [up, LABELS_BUDGET[up.split('/')[2] || ''] || 'Trip money'] : ['#/budget', 'Trip money'];
+    return up ? [up, LABELS_BUDGET[up.split('/')[2] || ''] || 'Back'] : ['#/budget', 'Trip money'];
   }
   const prev = [...trail.slice(0, -1)].reverse().find((h) => h.split('/')[1] !== name && h.split('/')[1] !== 'addticket'); // a finished add form is never somewhere to go back to
   if (prev) return [prev, LABELS[prev.split('/')[1]] || 'Back'];

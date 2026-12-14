@@ -112,6 +112,7 @@ function pic(ctx, kind, size = 46) {
   if (kind === 'hotel') return `<span class="tile" style="width:${size}px;height:${size}px;background:${HOTEL_TINT}">${I.hotel(Math.round(size * 0.66))}</span>`;
   if (kind === 'parking') return I.kindTile('car', size);
   if (kind === 'insurance') return `<span class="tile" style="width:${size}px;height:${size}px;background:#E4F2EA">${I.shield(Math.round(size * 0.66))}</span>`;
+  if (kind === 'food') return `<span class="tile" style="width:${size}px;height:${size}px;background:#FDE7E4">${I.food(Math.round(size * 0.66))}</span>`;
   if (kind === 'other') return `<span class="tile" style="width:${size}px;height:${size}px;background:#FFF3C4">${I.coins(Math.round(size * 0.66))}</span>`;
   return I.kindTile(kind, size);
 }
@@ -161,7 +162,7 @@ function homeScreen(ctx) {
   const next = n.list.filter((x) => x.paidAmt < x.yen).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 2);
   const groups = {};
   n.list.forEach((x) => { const g = x.cat || x.kind; (groups[g] = groups[g] || { yen: 0, est: false, kind: x.kind }); groups[g].yen += x.yen; groups[g].est = groups[g].est || !!x.est; });
-  const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', insurance: 'Insurance', other: 'Other' };
+  const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', insurance: 'Insurance', food: 'Food and fun', other: 'Other' };
   const payers = [...new Set(n.list.filter((x) => x.paidAmt > 0).map((x) => x.payer))];
   return `<div class="screen">
     ${header('Trip money', 'What we have spent, what is still to pay, and who owes who.', '#15805A')}
@@ -320,7 +321,7 @@ function addScreen(ctx) {
     ${header('Add a cost', 'Something new we have bought or still need to pay.', '#15805A')}
     <form class="section stack" id="baddform">
       <div class="card pad stack tight"><label class="title" for="btitle">What is it?</label><input id="btitle" name="title" class="text-input" maxlength="80" required placeholder="Dinner in Dotonbori"></div>
-      <div class="card pad stack tight"><p class="title">Type</p><div class="m-radios">${radio('kind', [['plane', 'Flight'], ['hotel', 'Hotel'], ['bullet', 'Train'], ['van', 'Van or taxi'], ['ticket', 'Tickets'], ['other', 'Other']], 'other')}</div></div>
+      <div class="card pad stack tight"><p class="title">Type</p><div class="m-radios">${radio('kind', [['plane', 'Flight'], ['hotel', 'Hotel'], ['bullet', 'Train'], ['van', 'Van or taxi'], ['ticket', 'Tickets'], ['food', 'Food and fun'], ['other', 'Other']], 'other')}</div></div>
       <div class="card pad stack tight"><label class="title" for="bamt">How much?</label>
         <div class="m-cur" role="group" aria-label="Currency">${radio('cur', [['yen', '¥'], ['aud', 'A$']])}</div>
         <input id="bamt" name="amt" class="text-input" inputmode="decimal" required placeholder="e.g. 12000">

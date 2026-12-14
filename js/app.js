@@ -36,6 +36,7 @@ const allBookings = () => T.journeys.flatMap((j) => (j.bookings || []).map((b) =
 const toBook = () => allBookings().filter((b) => b.status !== 'booked');
 
 function status(j) {
+  if (j.idea) return 'idea';
   const b = j.bookings || [];
   if (b.some((x) => x.status !== 'booked')) return 'book';
   if (j.booked || b.length) return 'booked';
@@ -54,6 +55,7 @@ function bagBadge(bags) {
 function statusBadge(j) {
   const s = status(j);
   if (s === 'book') return '<span class="status st-book">Book now</span>';
+  if (s === 'idea') return '<span class="status st-idea">Idea, not booked</span>';
   if (s === 'booked') return '<span class="status st-booked">Booked</span>';
   if (s === 'tap') return '<span class="status st-tap">Tap on with Suica</span>';
   if (s === 'hotel') return '<span class="status st-tap">Hotel books the taxi</span>';
@@ -62,7 +64,7 @@ function statusBadge(j) {
 function journeyCard(j) {
   const first = (j.steps.find((x) => /\d/.test(x.time || '')) || {}).time || '';
   const st = status(j);
-  const flag = st === 'book' ? '<span class="flag red">To book</span>' : st === 'tap' ? '<span class="flag">Suica</span>' : '';
+  const flag = st === 'book' ? '<span class="flag red">To book</span>' : st === 'idea' ? '<span class="flag idea">Idea</span>' : st === 'tap' ? '<span class="flag">Suica</span>' : '';
   const bags = j.bags === 'big' ? 'Big bags' : j.bags === 'small' ? 'Backpacks' : 'Day bags';
   return `<a class="lrow jrow" href="#/journey/${j.id}">${j.photo ? `<img class="lthumb" src="${j.photo}" alt="" loading="lazy">` : `<span class="lthumb">${I.kindTile(j.kind, 44)}</span>`}<span class="grow"><b>${esc(j.title)}</b><small>${first ? `${esc(first)} · ` : ''}${esc(j.sub)}</small><small>${bags}</small></span>${flag}${I.chevron(16)}</a>`;
 }
@@ -100,7 +102,7 @@ function daySteps(date) {
     blocks.push({
       mins: first ?? 9 * 60,
       html: `<div class="ds-journey">
-        <a class="ds-head" href="#/journey/${j.id}"><span class="up-ico">${I.kindTile(j.kind, 40, true)}</span><span class="grow"><b>${esc(j.title)}</b><small>${esc(j.sub)}</small></span>${st === 'book' && isGrownUp() ? '<span class="flag red">To book</span>' : ''}<span class="ds-more">Details ${I.chevron(14)}</span></a>
+        <a class="ds-head" href="#/journey/${j.id}"><span class="up-ico">${I.kindTile(j.kind, 40, true)}</span><span class="grow"><b>${esc(j.title)}</b><small>${esc(j.sub)}</small></span>${st === 'book' && isGrownUp() ? '<span class="flag red">To book</span>' : st === 'idea' ? '<span class="flag idea">Idea</span>' : ''}<span class="ds-more">Details ${I.chevron(14)}</span></a>
         <div class="ds-steps">${steps}</div>
       </div>`
     });
@@ -463,6 +465,8 @@ function journey(id) {
     ${morningFor(j.date) && T.journeys.find((x) => x.date === j.date) === j ? `<div style="margin:12px 16px 0">${morningCard(morningFor(j.date), 'Before we go')}</div>` : ''}
     ${bagNote}
     ${j.tip ? `<div class="note note-yellow"><div><p class="title">Tip</p><p>${esc(j.tip)}</p></div></div>` : ''}
+    ${(j.facts || []).length ? `<div class="section"><div class="card"><p class="section-title" style="margin-top:0">Good to know</p>${j.facts.map(([k, v]) => `<p class="fact-row"><b>${esc(k)}</b><span>${esc(v)}</span></p>`).join('')}</div></div>` : ''}
+    ${(j.links || []).length ? `<div class="section">${j.links.map((l) => `<a class="btn ${l.cls === 'klook' ? 'klook' : 'ink'}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ${I.external()}</a>`).join('')}</div>` : ''}
     <div class="steps">${steps}</div>
     ${helpers ? `<div style="padding-top:4px">${helpers}</div>` : ''}
     ${todo.length ? '<p class="small-print">Times are examples until the tickets are booked.</p>' : ''}

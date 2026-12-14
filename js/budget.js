@@ -28,16 +28,22 @@ export function costs(T) {
   const b = B(T);
   const extra = S.money();
   const markedPaid = new Set(extra.filter((m) => m.type === 'paid').map((m) => m.item));
+  const newAmt = {}; extra.filter((m) => m.type === 'amount').forEach((m) => { newAmt[m.item] = m; }); // the latest change wins
   const fromTrip = b.items.map((it) => {
-    const yen = it.yen != null ? it.yen : Math.round((it.aud || 0) * b.rate);
-    let paid = it.paid === true ? yen : it.paidYen || 0;
+    const was = it.yen != null ? it.yen : Math.round((it.aud || 0) * b.rate);
+    const yen = newAmt[it.id] ? newAmt[it.id].yen : was;
+    let paid = it.paid === true ? yen : Math.min(it.paidYen || 0, yen);
     if (markedPaid.has(it.id)) paid = yen;
-    return { ...it, yen, paidAmt: paid };
+    return { ...it, yen, paidAmt: paid, ...(newAmt[it.id] ? { wasYen: was, amtBy: newAmt[it.id].by, est: false } : {}) };
   });
-  const added = extra.filter((m) => m.type === 'cost').map((m) => ({
-    id: m.id, added: true, group: 'Added by parents', kind: m.kind || 'other', title: m.title, yen: m.yen, payer: m.payer,
-    for: m.for || 'all', due: m.due || '', paidAmt: m.paid || markedPaid.has(m.id) ? m.yen : 0, note: `Added by ${m.by}`
-  }));
+  const added = extra.filter((m) => m.type === 'cost').map((m) => {
+    const yen = newAmt[m.id] ? newAmt[m.id].yen : m.yen;
+    return {
+      id: m.id, added: true, group: 'Added by parents', kind: m.kind || 'other', cat: m.kind || 'other', title: m.title, yen, payer: m.payer,
+      for: m.for || 'all', due: m.due || '', paidAmt: m.paid || markedPaid.has(m.id) ? yen : 0, note: `Added by ${m.by}`,
+      ...(newAmt[m.id] ? { wasYen: m.yen, amtBy: newAmt[m.id].by } : {})
+    };
+  });
   return [...fromTrip, ...added];
 }
 
@@ -121,15 +127,27 @@ const forPill = (it) => (it.for === 'all' || !it.for ? pill('m-all', 'Split 8 wa
 const estPill = (it) => (it.est ? pill('m-est', 'est.') : '');
 const statusPill = (it) => (it.paidAmt >= it.yen ? pill('m-paid', 'Paid') : it.paidAmt > 0 ? pill('m-paid', 'Part paid') : pill('m-due', 'To pay'));
 
+// What each family's share of a cost is, and the payments that say a family has paid theirs.
+function famShares(T, it) {
+  const per = split(T, it, it.yen);
+  const out = {};
+  T.travellers.forEach((p) => { out[p.family] = (out[p.family] || 0) + (per[p.name] || 0); });
+  return out;
+}
+const sharePays = (id) => S.money().filter((m) => m.type === 'payment' && m.item === id);
+const catOf = (x) => x.cat || x.kind || 'other';
+const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', insurance: 'Insurance', food: 'Food and fun', other: 'Other' };
+
 function costRow(ctx, T, it) {
   const { esc } = ctx;
+  const sp = sharePays(it.id);
   const part = it.paidAmt > 0 && it.paidAmt < it.yen ? `${audS(T, it.paidAmt)} paid · ${audS(T, it.yen - it.paidAmt)} to come` : '';
   const who = it.paidAmt >= it.yen ? `Paid by ${esc(it.payer)}` : it.payer ? `${esc(it.payer)} pays` : '';
-  return `<div class="card m-row">${pic(ctx, it.kind)}
+  return `<a class="card m-row m-link" href="#/budget/it-${esc(it.id)}">${pic(ctx, it.kind)}
     <div class="grow" style="min-width:0"><p class="m-t">${esc(it.title)}</p>
       <p class="sub">${[who, part, it.note ? esc(it.note) : ''].filter(Boolean).join(' · ')}</p>
-      <div class="m-pills">${statusPill(it)}${forPill(it)}${estPill(it)}${it.receipts && it.receipts.length ? `<a class="m-pill m-rc" href="#/budget/rc-${esc(it.id)}">Receipt${it.receipts.length > 1 ? 's' : ''}</a>` : ''}</div></div>
-    <div class="m-amt"><b>${audS(T, it.yen)}</b><small>${yenS(it.yen)}</small></div></div>`;
+      <div class="m-pills">${statusPill(it)}${forPill(it)}${estPill(it)}${it.wasYen != null ? pill('m-cl', 'Amount changed') : ''}${sp.map((m) => pill('m-paid', `${famName(m.from)} paid share`)).join('')}${it.receipts && it.receipts.length ? `<span class="m-pill m-rc">Receipt${it.receipts.length > 1 ? 's' : ''}</span>` : ''}</div></div>
+    <div class="m-amt"><b>${audS(T, it.yen)}</b><small>${yenS(it.yen)}</small></div></a>`;
 }
 
 /* ---------- screens ---------- */
@@ -144,12 +162,15 @@ export function budgetScreen(ctx, arg) {
       <div class="section"><a class="btn ink" href="#/parent">${I.lock(20)} Parent mode</a></div><div class="end-space"></div></div>`;
   }
   if (!T.budget) return `<div class="screen">${header('Trip money', '', '#15805A')}<p class="empty">No costs loaded yet.</p></div>`;
+  if (arg !== lastArg) { editOpen = false; lastArg = arg; }
   if (arg === 'all') return allScreen(ctx);
   if (arg === 'due') return dueScreen(ctx);
   if (arg === 'owes') return owesScreen(ctx);
   if (arg === 'add') return addScreen(ctx);
   if (arg === 'receipts') return receiptsScreen(ctx);
   if (arg && arg.startsWith('rc-')) return receiptScreen(ctx, arg.slice(3));
+  if (arg && arg.startsWith('it-')) return itemScreen(ctx, arg.slice(3));
+  if (arg && arg.startsWith('cat-')) return allScreen(ctx, arg.slice(4));
   return homeScreen(ctx);
 }
 
@@ -161,8 +182,7 @@ function homeScreen(ctx) {
   const pct = n.total ? Math.round(n.paid / n.total * 100) : 0;
   const next = n.list.filter((x) => x.paidAmt < x.yen).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')).slice(0, 2);
   const groups = {};
-  n.list.forEach((x) => { const g = x.cat || x.kind; (groups[g] = groups[g] || { yen: 0, est: false, kind: x.kind }); groups[g].yen += x.yen; groups[g].est = groups[g].est || !!x.est; });
-  const CAT = { plane: 'Flights', hotel: 'Hotels', bullet: 'Trains', van: 'Vans', ticket: 'Park tickets', parking: 'Parking', insurance: 'Insurance', food: 'Food and fun', other: 'Other' };
+  n.list.forEach((x) => { const g = catOf(x); (groups[g] = groups[g] || { yen: 0, est: false, kind: x.kind }); groups[g].yen += x.yen; groups[g].est = groups[g].est || !!x.est; });
   const payers = [...new Set(n.list.filter((x) => x.paidAmt > 0).map((x) => x.payer))];
   return `<div class="screen">
     ${header('Trip money', 'What we have spent, what is still to pay, and who owes who.', '#15805A')}
@@ -181,9 +201,9 @@ function homeScreen(ctx) {
         <p class="sub" style="margin:0"><b>${famName(now.from)} pay ${esc(now.toName)}</b></p>` : '<p class="title">All square right now</p>'}
       <p class="m-soft">Clouts (5) come to <b>${audS(T, n.famTotal.Clout || 0)}</b>, Orrs (3) to <b>${audS(T, n.famTotal.Orr || 0)}</b>. Tap to see each person.</p>
     </a></div>
-    ${next.length ? `<div class="section"><p class="section-title">Pay next</p><div class="stack tight">${next.map((x) => `<a class="card m-row" href="#/budget/due">${pic(ctx, x.kind, 42)}<div class="grow"><p class="m-t">${esc(x.title)}</p><p class="sub"${x.urgent ? ' style="color:#B3261E;font-weight:700"' : ''}>${x.due ? `${fmt(x.due)}${x.dueText ? `, ${esc(x.dueText[0].toLowerCase() + x.dueText.slice(1))}` : ''}` : 'No date yet'}</p></div><div class="m-amt"><b>${yenS(x.yen - x.paidAmt)}</b><small>${audS(T, x.yen - x.paidAmt)}</small></div></a>`).join('')}</div></div>` : ''}
+    ${next.length ? `<div class="section"><p class="section-title">Pay next</p><div class="stack tight">${next.map((x) => `<a class="card m-row" href="#/budget/it-${esc(x.id)}">${pic(ctx, x.kind, 42)}<div class="grow"><p class="m-t">${esc(x.title)}</p><p class="sub"${x.urgent ? ' style="color:#B3261E;font-weight:700"' : ''}>${x.due ? `${fmt(x.due)}${x.dueText ? `, ${esc(x.dueText[0].toLowerCase() + x.dueText.slice(1))}` : ''}` : 'No date yet'}</p></div><div class="m-amt"><b>${yenS(x.yen - x.paidAmt)}</b><small>${audS(T, x.yen - x.paidAmt)}</small></div></a>`).join('')}</div></div>` : ''}
     <div class="section"><p class="section-title">Where the money goes</p><div class="m-grid">
-      ${Object.entries(groups).map(([g, v]) => `<a class="card m-tile" href="#/budget/all">${pic(ctx, v.kind, 40)}<span class="m-t">${CAT[g] || g}</span><b>${audS(T, v.yen)} ${v.est ? '<span class="m-est-t">est.</span>' : ''}</b><small>${yenS(v.yen)}</small></a>`).join('')}
+      ${Object.entries(groups).map(([g, v]) => `<a class="card m-tile" href="#/budget/cat-${esc(g)}">${pic(ctx, v.kind, 40)}<span class="m-t">${CAT[g] || g}</span><b>${audS(T, v.yen)} ${v.est ? '<span class="m-est-t">est.</span>' : ''}</b><small>${yenS(v.yen)}</small></a>`).join('')}
     </div></div>
     <div class="section"><a class="card card-link" href="#/budget/receipts">${I.ticket(36)}<span class="grow"><span class="title" style="display:block">Receipts</span><span class="sub" style="display:block">${n.list.filter((x) => x.receipts && x.receipts.length).length} of ${n.list.filter((x) => x.paidAmt > 0).length} paid costs have a receipt. Show them if there is a problem.</span></span>${I.chevron()}</a></div>
     <div class="section"><a class="btn" style="background:#15805A" href="#/budget/add">+ Add a cost</a></div>
@@ -198,7 +218,7 @@ function receiptsScreen(ctx) {
   const n = numbers(T);
   const have = n.list.filter((x) => x.receipts && x.receipts.length);
   const missing = n.list.filter((x) => x.paidAmt > 0 && !(x.receipts && x.receipts.length));
-  const row = (x, link) => `<${link ? `a href="#/budget/rc-${esc(x.id)}"` : 'div'} class="card m-row">${pic(ctx, x.kind, 42)}<div class="grow"><p class="m-t">${esc(x.title)}</p><p class="sub">${link ? `${x.receipts.length} receipt${x.receipts.length > 1 ? 's' : ''} · tap to show` : 'No receipt in the app yet'}</p></div><div class="m-amt"><b>${audS(T, x.yen)}</b><small>${yenS(x.yen)}</small></div></${link ? 'a' : 'div'}>`;
+  const row = (x, link) => `<${link ? `a href="#/budget/rc-${esc(x.id)}"` : `a href="#/budget/it-${esc(x.id)}"`} class="card m-row">${pic(ctx, x.kind, 42)}<div class="grow"><p class="m-t">${esc(x.title)}</p><p class="sub">${link ? `${x.receipts.length} receipt${x.receipts.length > 1 ? 's' : ''} · tap to show` : 'No receipt in the app yet'}</p></div><div class="m-amt"><b>${audS(T, x.yen)}</b><small>${yenS(x.yen)}</small></div></a>`;
   return `<div class="screen">
     ${header('Receipts', 'Proof of what we paid, to show if there is ever a problem. They work with no internet.', '#15805A')}
     ${have.length ? `<div class="section"><p class="section-title">Receipts we have</p><div class="stack tight">${have.map((x) => row(x, true)).join('')}</div></div>` : ''}
@@ -217,19 +237,77 @@ function receiptScreen(ctx, id) {
   </div>`;
 }
 
+/* ---------- one payment: see it, its receipts, change it ---------- */
+let editOpen = false;
+let lastArg = null;
+function itemScreen(ctx, id) {
+  const { T, header, esc, fmt } = ctx;
+  const n = numbers(T);
+  const x = n.list.find((y) => y.id === id);
+  if (!x) return `<div class="screen">${header('Payment', '', '#15805A')}<p class="empty">Can't find this one.</p></div>`;
+  const shares = famShares(T, x);
+  const payerFam = famOf(T, x.payer);
+  const pays = sharePays(x.id);
+  const marked = S.money().find((m) => m.type === 'paid' && m.item === x.id);
+  const amt = [...S.money()].reverse().find((m) => m.type === 'amount' && m.item === x.id);
+  const line = (k, v) => `<div class="m-kv"><span>${k}</span><b>${v}</b></div>`;
+  const famRows = Object.entries(shares).filter(([f, v]) => v > 0.5 && f !== payerFam).map(([f, v]) => {
+    const done = pays.filter((m) => m.from === f);
+    return `<div class="card pad stack tight" style="background:${col(f).bg};box-shadow:none">
+      <div class="row"><p class="title grow" style="color:${col(f).ink}">${famName(f)}' share</p><div class="m-amt" style="color:${col(f).ink}"><b>${audS(T, v)}</b><small style="color:${col(f).ink}">${yenS(v)}</small></div></div>
+      ${done.length ? done.map((m) => `<div class="row"><p class="sub grow" style="margin:0;color:${col(f).ink}">✓ Paid back ${audS(T, m.yen)} · marked by ${esc(m.by)}</p><button type="button" class="link-btn" data-bremove="${m.id}">Undo</button></div>`).join('')
+    : `<button type="button" class="btn" style="background:${col(f).bar};margin:0" data-bshare="${esc(f)}|${Math.round(v)}">${famName(f)} paid their share</button>
+       <p class="sub" style="margin:0;color:${col(f).ink}">Tap when the ${famName(f)} have paid ${esc(x.payer || 'the payer')} back for this. It comes off what they owe.</p>`}
+    </div>`;
+  }).join('');
+  return `<div class="screen">
+    ${header(esc(x.title), `${audS(T, x.yen)} · ${yenS(x.yen)}`, '#15805A')}
+    <div class="section"><div class="card pad stack tight">
+      <div class="row">${pic(ctx, x.kind, 46)}<div class="m-pills grow">${statusPill(x)}${forPill(x)}${estPill(x)}</div></div>
+      ${line('Amount', `${audS(T, x.yen)} · ${yenS(x.yen)}`)}
+      ${x.wasYen != null ? line('Was', `${audS(T, x.wasYen)} · ${yenS(x.wasYen)} (changed by ${esc(x.amtBy || 'a parent')})`) : ''}
+      ${line(x.paidAmt >= x.yen ? 'Paid by' : 'Who pays', esc(x.payer || '?'))}
+      ${x.paidAmt > 0 && x.paidAmt < x.yen ? line('Paid so far', `${audS(T, x.paidAmt)} · ${yenS(x.paidAmt)}`) : ''}
+      ${x.paidAmt < x.yen && x.due ? line('Due', `${fmt(x.due)}`) : ''}
+      ${line('Category', esc(CAT[catOf(x)] || catOf(x)))}
+      ${x.note ? `<p class="sub" style="margin:0">${esc(x.note)}</p>` : ''}
+    </div></div>
+    ${famRows ? `<div class="section"><p class="section-title">Paying ${esc(x.payer || '')} back</p><div class="stack tight">${famRows}</div></div>` : ''}
+    <div class="section"><p class="section-title">Receipts and bank screenshots</p>
+      ${x.receipts && x.receipts.length ? `<div class="stack">${x.receipts.map((r) => `<figure class="card ticket-pic"><img data-file="${esc(r.src)}" data-zoom alt="${esc(r.label)}"><figcaption>${esc(r.label)}<br><small>Tap to make it bigger.</small></figcaption></figure>`).join('')}</div>`
+    : '<p class="empty" style="padding:0">None in the app yet. Send Claude the receipt or a bank screenshot and it gets added here.</p>'}
+    </div>
+    <div class="section"><p class="section-title">Change it</p><div class="stack tight">
+      ${editOpen ? `<form class="card pad stack tight" id="bamtform"><label class="title" for="bnewamt">New amount</label>
+        <div class="m-cur" role="group" aria-label="Currency"><label class="chip-radio"><input type="radio" name="cur" value="aud" checked><span>A$</span></label><label class="chip-radio"><input type="radio" name="cur" value="yen"><span>¥</span></label></div>
+        <input id="bnewamt" name="amt" class="text-input" inputmode="decimal" required placeholder="${(x.yen / B(T).rate).toFixed(2)}">
+        <p class="sub" style="margin:0">Saved in yen at ¥${B(T).rate.toFixed(1)} = A$1. Everyone's share updates.</p>
+        <button class="btn" style="background:#15805A;margin:0" type="submit">Save amount</button>
+        <button class="btn ink" style="margin:0" type="button" data-bedit="0">Cancel</button></form>`
+    : `<button type="button" class="btn ink" style="margin:0" data-bedit="1">Change the amount</button>`}
+      ${amt ? `<button type="button" class="link-btn" data-bremove="${amt.id}">Undo the amount change</button>` : ''}
+      ${x.paidAmt < x.yen ? `<button type="button" class="btn" style="background:#15805A;margin:0" data-bpaid="${esc(x.id)}">Mark as paid</button>` : marked ? `<button type="button" class="link-btn" data-bremove="${marked.id}">Undo "paid"</button>` : ''}
+      ${x.added ? `<button type="button" class="link-btn m-remove" data-bremove="${esc(x.id)}" data-bback="1">Remove this cost</button>` : ''}
+    </div></div>
+    <div class="end-space"></div>
+  </div>`;
+}
+
 const avatar = (letter, family) => `<span class="m-av" style="background:${col(family).bg};color:${col(family).bar === '#F08A24' ? '#B35A00' : col(family).bar}">${letter}</span>`;
 
-function allScreen(ctx) {
+function allScreen(ctx, cat) {
   const { T, header } = ctx;
   const n = numbers(T);
+  if (cat) n.list = n.list.filter((x) => catOf(x) === cat);
+  const sum = n.list.reduce((a, x) => a + x.yen, 0);
   const keep = (x) => filter === 'all' || (filter === 'paid' && x.paidAmt > 0) || (filter === 'due' && x.paidAmt < x.yen) || (filter === 'est' && x.est);
   const groups = [];
   n.list.filter(keep).forEach((x) => { let g = groups.find((y) => y.name === x.group); if (!g) groups.push(g = { name: x.group, items: [] }); g.items.push(x); });
   const chip = (id, label) => `<button type="button" class="chip" data-bfilter="${id}" aria-pressed="${filter === id}">${label}</button>`;
   return `<div class="screen">
-    ${header("Everything we've bought", `${n.list.length} things · ${audS(T, n.total)} · ${yenS(n.total)}`, '#15805A')}
+    ${header(cat ? ctx.esc(CAT[cat] || cat) : "Everything we've bought", `${n.list.length} thing${n.list.length === 1 ? '' : 's'} · ${audS(T, sum)} · ${yenS(sum)}. Tap one to see it or change it.`, '#15805A')}
     <div class="chips">${chip('all', 'All')}${chip('paid', 'Paid')}${chip('due', 'To pay')}${chip('est', 'Guessed')}</div>
-    ${groups.map((g) => `<div class="section"><p class="section-title">${ctx.esc(g.name)}</p><div class="stack tight">${g.items.map((x) => costRow(ctx, T, x) + (x.added ? `<button type="button" class="link-btn m-remove" data-bremove="${x.id}">Remove this cost</button>` : '')).join('')}</div></div>`).join('') || '<p class="empty">Nothing here.</p>'}
+    ${groups.map((g) => `<div class="section"><p class="section-title">${ctx.esc(g.name)}</p><div class="stack tight">${g.items.map((x) => costRow(ctx, T, x)).join('')}</div></div>`).join('') || '<p class="empty">Nothing here.</p>'}
     <div class="end-space"></div>
   </div>`;
 }
@@ -246,7 +324,7 @@ function dueScreen(ctx) {
     ${due.map((x) => { const d = x.due ? parse(x.due) : null; const left = x.yen - x.paidAmt; return `<div class="m-day">
       <div class="m-date">${d ? `<b>${d.getDate()}</b><small>${MON[d.getMonth()]} ${DAY[d.getDay()]}</small>` : '<small>NO DATE</small>'}</div>
       <div class="card pad grow stack tight"${x.urgent ? ' style="border:2px solid #E0574B"' : ''}>
-        <div class="row" style="align-items:flex-start"><p class="m-t grow">${esc(x.title)}</p><div class="m-amt"><b>${yenS(left)}</b><small>${audS(T, left)}</small></div></div>
+        <div class="row" style="align-items:flex-start"><a class="m-t grow m-tlink" href="#/budget/it-${esc(x.id)}">${esc(x.title)}</a><div class="m-amt"><b>${yenS(left)}</b><small>${audS(T, left)}</small></div></div>
         ${x.dueText ? `<p class="sub" style="margin:0;${x.urgent ? 'color:#B3261E;font-weight:700' : ''}">${esc(x.dueText)}</p>` : ''}
         ${x.note ? `<p class="sub" style="margin:0">${esc(x.note)}</p>` : ''}
         <p class="sub" style="margin:0">${x.payer ? `${esc(x.payer)} pays` : ''}</p>
@@ -347,7 +425,25 @@ export function wireBudget(root, ctx) {
   };
   root.querySelectorAll('[data-bfilter]').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.bfilter; render(); }));
   root.querySelectorAll('[data-bpaid]').forEach((b) => b.addEventListener('click', () => { S.addMoney({ type: 'paid', item: b.dataset.bpaid }); render(); }));
-  root.querySelectorAll('[data-bremove]').forEach((b) => b.addEventListener('click', () => { S.removeMoney(b.dataset.bremove); render(); }));
+  root.querySelectorAll('[data-bremove]').forEach((b) => b.addEventListener('click', () => { S.removeMoney(b.dataset.bremove); if (b.dataset.bback) history.back(); else render(); }));
+  root.querySelectorAll('[data-bedit]').forEach((b) => b.addEventListener('click', () => { editOpen = b.dataset.bedit === '1'; render(); }));
+  const itemId = (location.hash.match(/^#\/budget\/it-(.+)$/) || [])[1];
+  root.querySelectorAll('[data-bshare]').forEach((b) => b.addEventListener('click', () => {
+    const [from, yen] = b.dataset.bshare.split('|');
+    const it = costs(T).find((y) => y.id === itemId);
+    const to = famOf(T, it && it.payer) || Object.keys(fam(T)).find((f) => f !== from);
+    S.addMoney({ type: 'payment', from, to, yen: Number(yen), item: itemId, note: `Their share of ${it ? it.title : 'a cost'}` });
+    render();
+  }));
+  const amtForm = root.querySelector('#bamtform');
+  if (amtForm) amtForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const yen = amount(new FormData(amtForm));
+    if (!yen) { amtForm.querySelector('#bnewamt').focus(); return; }
+    S.addMoney({ type: 'amount', item: itemId, yen });
+    editOpen = false;
+    render();
+  });
   root.querySelectorAll('[data-bpayopen]').forEach((b) => b.addEventListener('click', () => { formOpen = b.dataset.bpayopen === '1'; render(); }));
   const pay = root.querySelector('#bpayform');
   if (pay) pay.addEventListener('submit', (e) => {

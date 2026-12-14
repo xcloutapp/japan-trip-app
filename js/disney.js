@@ -503,8 +503,9 @@ export function wireDisney(app, ctx) {
 export function disneyTile(ctx) {
   const { T, esc, today } = ctx;
   const t = today();
-  const date = disneyDays(T).find((d) => d >= t);
-  if (!date) return '';
+  // Only on the Disney days themselves (21 and 22 Dec): on Today that day, and on those day pages.
+  const date = ctx.date || t;
+  if (!disneyDays(T).includes(date)) return '';
   const day = T.parks[date];
   const phase = phaseOf(T, date, t);
   const me = S.me();

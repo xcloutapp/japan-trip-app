@@ -1896,7 +1896,7 @@ const BACK = {
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
-const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps, ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
+const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
 const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp });
 const parkCtx = () => ({ get T() { return T; }, esc, fmt, today, render });
 const tixCtx = () => ({ get T() { return T; }, S, esc, fmt, parse, iso, today, header, render, isGrownUp, shrink, sealBlob, openSealed, zoom, addSaveButton, flash, andList });
@@ -2210,11 +2210,20 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 let updateReady = false;
+let updateNote = '';
 function showUpdate() {
   if (document.querySelector('.update-toast')) return;
+  // A one-line note of what changed, written with each release (data/whatsnew.txt).
+  if (!updateNote) {
+    fetch(`data/whatsnew.txt?${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+      updateNote = t.trim().split('\n')[0].slice(0, 160);
+      const old = document.querySelector('.update-toast');
+      if (updateNote && old) { old.remove(); showUpdate(); }
+    }).catch(() => {});
+  }
   const el = document.createElement('div');
   el.className = 'update-toast';
-  el.innerHTML = '<span>The trip has been updated.</span><button type="button">Show me</button>';
+  el.innerHTML = `<span><b>New version of the app</b>${updateNote ? `<small>${esc(updateNote)}</small>` : ''}</span><button type="button">Update now</button>`;
   el.querySelector('button').addEventListener('click', () => location.reload());
   document.body.appendChild(el);
 }

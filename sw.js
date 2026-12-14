@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612140048';
+const VERSION = '202612140053';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -254,6 +254,8 @@ self.addEventListener('fetch', (e) => {
   }
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   const url = new URL(req.url);
+  // The "what's new" note shown with an update: always from the internet, never saved.
+  if (url.pathname.endsWith('/whatsnew.txt')) return;
   // The classic app in /classic/ looks after itself.
   if (url.pathname.includes('/classic/')) return;
   // Trip details and the page itself: try the internet first so changes arrive, else use the saved copy.

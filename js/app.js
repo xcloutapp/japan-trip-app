@@ -1785,7 +1785,8 @@ function itemsFor(date) {
     const first = j.steps.map((s) => clockOf(s.time, null)).find((x) => x !== null);
     add(first ?? 9 * 60, I.kindTile(j.kind, 40, true), j.title, j.sub, `#/journey/${j.id}`);
   });
-  T.hotels.filter((h) => h.checkOut === date).forEach((h) => add(clockOf(h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
+  // checkOutPlan: when we actually leave, if earlier than the hotel's own check-out time.
+  T.hotels.filter((h) => h.checkOut === date).forEach((h) => add(clockOf(h.checkOutPlan || h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, h.checkOutPlan ? `We leave at ${h.checkOutPlan} (the hotel's latest is ${h.checkOutTime}). Check under the beds!` : `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
   T.hotels.filter((h) => h.checkIn === date).forEach((h) => add(clockOf(h.checkInTime, 900), I.hotel(36), `Check in at ${h.short}`, `Check-in ${h.checkInTime}`, `#/hotel/${h.id}`));
   ((T.bags || {}).sends || []).filter((s) => s.date === date && (s.status === 'planned' || s.status === 'booked')).forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
   T.places.filter((p) => p.date === date).forEach((p) => add(-1, `<img class="ci-img" src="${p.img}" alt="">`, p.name, p.note, `#/place/${p.id}`));

@@ -96,6 +96,7 @@ function daySteps(date) {
           </span>${I.chevron(16)}</a>
           ${s.taxi ? taxiSlot(s.taxi) : ''}
           ${b && b.status === 'booked' && b.ticket ? `<a class="ds-tix" href="#/ticket/${b.ticket}">${I.qr(22)} Show ticket</a>` : ''}
+          ${s.story && storyOf(s.story) ? `<a class="ds-tix ds-story" href="#/story/${s.story}">📖 ${esc(storyOf(s.story).button || 'Read the story')}</a>` : ''}
         </div>
       </div>`;
     }).join('');
@@ -253,7 +254,8 @@ function home() {
     ${disneyTile({ T, esc, today })}
     ${during ? parkCard({ T, I, esc }, t) : ''}
     ${during ? todayTix(t) : ''}
-    ${items.length || allDay.length ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
+    ${during ? `<div class="today-steps">${daySteps(t)}</div><p class="small-print"><a href="#/days/${t}">Open the whole day ${I.chevron(12)}</a></p>` : ''}
+    ${!during && (items.length || allDay.length) ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
     ${msg && !n ? `<div class="section"><p class="h2">Family</p><a class="list lrow msg" href="#/chat/family"><span class="grow"><b>${esc(msg.from)}</b><small>${esc(msg.text)}</small></span>${I.chevron(16)}</a></div>` : ''}
     <div class="section"><div class="quick">
       <a href="#/money"><span>¥</span>Money</a>
@@ -466,6 +468,7 @@ function journey(id) {
     ${bagNote}
     ${j.tip ? `<div class="note note-yellow"><div><p class="title">Tip</p><p>${esc(j.tip)}</p></div></div>` : ''}
     ${(j.facts || []).length ? `<div class="section"><div class="card"><p class="section-title" style="margin-top:0">Good to know</p>${j.facts.map(([k, v]) => `<p class="fact-row"><b>${esc(k)}</b><span>${esc(v)}</span></p>`).join('')}</div></div>` : ''}
+    ${j.steps.filter((x) => x.story && storyOf(x.story)).map((x) => `<div class="section"><a class="card card-link" href="#/story/${x.story}"><span class="big-emoji">📖</span><span class="grow"><span class="title" style="display:block">${esc(storyOf(x.story).title)}</span><span class="sub" style="display:block">${esc(storyOf(x.story).intro)}</span></span>${I.chevron()}</a></div>`).join('')}
     ${(j.links || []).length ? `<div class="section">${j.links.map((l) => `<a class="btn ${l.cls === 'klook' ? 'klook' : 'ink'}" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ${I.external()}</a>`).join('')}</div>` : ''}
     <div class="steps">${steps}</div>
     ${helpers ? `<div style="padding-top:4px">${helpers}</div>` : ''}
@@ -1785,12 +1788,19 @@ function itemsFor(date) {
     const first = j.steps.map((s) => clockOf(s.time, null)).find((x) => x !== null);
     add(first ?? 9 * 60, I.kindTile(j.kind, 40, true), j.title, j.sub, `#/journey/${j.id}`);
   });
-  // checkOutPlan: when we actually leave, if earlier than the hotel's own check-out time.
-  T.hotels.filter((h) => h.checkOut === date).forEach((h) => add(clockOf(h.checkOutPlan || h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, h.checkOutPlan ? `We leave at ${h.checkOutPlan} (the hotel's latest is ${h.checkOutTime}). Check under the beds!` : `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
-  T.hotels.filter((h) => h.checkIn === date).forEach((h) => add(clockOf(h.checkInTime, 900), I.hotel(36), `Check in at ${h.short}`, `Check-in ${h.checkInTime}`, `#/hotel/${h.id}`));
-  ((T.bags || {}).sends || []).filter((s) => s.date === date && (s.status === 'planned' || s.status === 'booked')).forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
+  // When we actually leave: checkOutPlan, or the morning's lobby time if that is earlier than the hotel's check-out time.
+  const lobbyT = m ? (S.timesFor(m).find((t) => t.kind === 'lobby') || {}).time : null;
+  const leaveT = (h) => h.checkOutPlan || (lobbyT && clockOf(lobbyT, 9999) < clockOf(h.checkOutTime, 660) ? lobbyT : null);
+  // Leaving at the lobby time: the lobby row already says check out, so no second row.
+  T.hotels.filter((h) => h.checkOut === date && !(!h.checkOutPlan && leaveT(h))).map((h) => ({ ...h, checkOutPlan: leaveT(h) })).forEach((h) => add(clockOf(h.checkOutPlan || h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, h.checkOutPlan ? `We leave at ${h.checkOutPlan} (the hotel's latest is ${h.checkOutTime}). Check under the beds!` : `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
+  // A journey step can carry the check-in (checkIn: true) or the dinner (dinner: true): then those rows are left out, so a time is never shown twice.
+  const jsteps = T.journeys.filter((j) => j.date === date).flatMap((j) => j.steps);
+  const stepHas = (k) => jsteps.some((x) => x[k]);
+  const stepTix = jsteps.map((x) => x.booking).filter(Boolean);
+  T.hotels.filter((h) => h.checkIn === date && !stepHas('checkIn')).forEach((h) => add(clockOf(h.checkInTime, 900), I.hotel(36), `Check in at ${h.short}`, `Check-in ${h.checkInTime}`, `#/hotel/${h.id}`));
+  ((T.bags || {}).sends || []).filter((s) => s.date === date && (s.status === 'planned' || s.status === 'booked') && !stepTix.includes(s.ticket)).forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
   T.places.filter((p) => p.date === date).forEach((p) => add(-1, `<img class="ci-img" src="${p.img}" alt="">`, p.name, p.note, `#/place/${p.id}`));
-  if (hotelFor(date) && (T.dinners || {})[hotelFor(date).id]) {
+  if (hotelFor(date) && (T.dinners || {})[hotelFor(date).id] && !stepHas('dinner')) {
     const v = S.votes(date);
     const picks = T.dinners[hotelFor(date).id];
     const count = (id) => Object.values(v).filter((x) => x && x.place === id).length;
@@ -1890,7 +1900,7 @@ function lockScreen(error) {
 /* ---------- router ---------- */
 const TABS = [
   { id: 'home', label: 'Today', icon: I.tab.today, match: ['home', 'phrases', 'weather', 'parent', 'me', 'settings', 'apps', 'suica', 'passports', 'next', 'money', 'budget'] },
-  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'place', 'mornings', 'morning', 'park'] },
+  { id: 'days', label: 'Days', icon: I.tab.days, match: ['days', 'trip', 'taxis', 'journey', 'map', 'bags', 'bagday', 'send', 'hotels', 'hotel', 'places', 'place', 'mornings', 'morning', 'park', 'story'] },
   { id: 'chat', label: 'Messages', icon: I.tab.chat, match: ['chat', 'plans', 'shout', 'shoutadd', 'diary', 'dinner'] },
   { id: 'ideas', label: 'Ideas', icon: I.tab.ideas, match: ['ideas'] },
   { id: 'tickets', label: 'Tickets', icon: I.tab.tickets, match: ['tickets', 'ticket', 'addticket'] }
@@ -1911,7 +1921,7 @@ const budgetCtx = () => ({ T, I, esc, fmt, parse, header, render });
 
 // Screens visited in this session, so Back returns to where you actually came from.
 const trail = [];
-const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', place: 'Place', ideas: 'Ideas', park: 'Park day', disney: 'Disney Day', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', addticket: 'Add tickets', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases' };
+const LABELS = { home: 'Today', days: 'Days', trip: 'Getting around', chat: 'Messages', plans: 'Plans', shout: 'Shout', diary: 'Photos', dinner: 'Dinner', tickets: 'Tickets', settings: 'Settings', mornings: 'Mornings', morning: 'Morning plan', hotels: 'Hotels', hotel: 'Hotel', bags: 'Bags', places: 'Places', place: 'Place', ideas: 'Ideas', park: 'Park day', disney: 'Disney Day', journey: 'Journey', apps: 'Get ready', suica: 'Suica', parent: 'Parent mode', budget: 'Trip money', map: 'Map', taxis: 'Vans', ticket: 'Ticket', addticket: 'Add tickets', doc: 'Document', passports: 'Passports', weather: 'Weather', money: 'Money', phrases: 'Phrases', story: 'Story' };
 function track() {
   const h = location.hash || '#/home';
   if (['#/home', '#/days', '#/chat', '#/ideas', '#/tickets'].includes(h)) trail.length = 0; // a tab starts a fresh trail
@@ -1933,13 +1943,27 @@ function backFor(name, arg) {
   return name === 'budget' && arg ? ['#/budget', 'Trip money'] : BACK[name] || ['#/home', 'Today'];
 }
 
+/* ---------- background reading: #/story/<id> (trip.json `stories`) ---------- */
+const storyOf = (id) => (T.stories || []).find((x) => x.id === id);
+function storyPage(id) {
+  const st = storyOf(id);
+  if (!st) return notFound();
+  return `<div class="screen">
+    ${st.img ? `<div class="place-hero"><img src="${st.img}" alt=""></div>` : ''}
+    <div class="card lift${st.img ? ' overlap' : ''}" style="${st.img ? '' : 'margin-top:16px'}"><p class="eyebrow">Background reading</p><h1>${esc(st.title)}</h1><p class="sub" style="font-size:15px;margin-top:6px">${esc(st.intro)}</p></div>
+    ${(st.sections || []).map(([h, ...ps]) => `<div class="section"><div class="card pad story"><p class="section-title" style="margin-top:0">${esc(h)}</p>${ps.map((x) => `<p>${esc(x)}</p>`).join('')}</div></div>`).join('')}
+    ${st.note ? `<p class="small-print">${esc(st.note)}</p>` : ''}
+    <div class="end-space"></div>
+  </div>`;
+}
+
 function render() {
   const [, name = 'home', arg] = (location.hash || '#/home').split('/');
   const screens = {
     home, trip, bags, hotels, places, tickets, phrases, weather: weatherScreen, mornings, parent: parentScreen, chat: () => chat(arg), shout, shoutadd: shoutAdd, diary, me: meScreen, dinner: () => dinner(arg), settings, apps: appsScreen, suica: suicaGuide, passports, next: comingUp, money: () => moneyScreen(header), map: () => mapScreen(mapCtx()), days: () => daysScreen(daysCtx(), arg), budget: () => budgetScreen(budgetCtx(), arg),
     plans: () => plansScreen({ ...daysCtx(), familyStrip }, arg), doc: () => docPage(arg),
     disney: () => disneyScreen(disneyCtx(), arg), place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg), park: () => parkScreen(parkCtx(), arg),
-    taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg), step: () => stepPage(arg)
+    taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg), step: () => stepPage(arg), story: () => storyPage(arg)
   };
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));

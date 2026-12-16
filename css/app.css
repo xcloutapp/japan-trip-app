@@ -1256,3 +1256,7 @@ html.dd-mode, html.dd-mode body, html.dd-mode #app { background: #DDEBFF; paddin
 .m-kv { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; padding: 4px 0; border-top: 1px solid #EEF1F7; }
 .m-kv span { color: var(--muted); }
 .m-kv b { text-align: right; }
+.ds-story { background: var(--ink, #1B1B1F); margin-left: 6px; }
+.story p { font-size: 16px; line-height: 1.5; margin: 0 0 10px; }
+.story p:last-child { margin-bottom: 0; }
+.today-steps .section:first-child { margin-top: 8px; }

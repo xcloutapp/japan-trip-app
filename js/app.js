@@ -503,7 +503,7 @@ const bagPics = (w, s = 34) => w === 'us' ? `${I.suitcase(s)}<span style="margin
 const bagDayFor = (date) => T.bags.days.filter((d) => d.date <= date).pop() || T.bags.days[0];
 const bagsLink = (sub, style = 'margin-top:10px') => `<a class="card card-link money-link" href="#/bags" style="${style}"><span class="money-icon" style="background:#FFE8D1">${I.suitcase(26)}<span style="margin-left:-8px;display:flex">${I.backpack(22)}</span></span><span class="grow"><span class="title" style="display:block">Our bags</span><span class="sub" style="display:block">${sub}</span></span>${I.chevron()}</a>`;
 const hotelName = (id) => id === 'haneda' ? 'Haneda Airport, Terminal 3' : ((T.hotels.find((h) => h.id === id) || {}).short || id);
-const SEND_STATUS = { planned: ['Planned', 'st-booked'], optional: ['Optional', 'st-tap'], sent: ['Sent', 'st-sent'] };
+const SEND_STATUS = { booked: ['Booked', 'st-booked'], planned: ['Planned', 'st-booked'], optional: ['Optional', 'st-tap'], sent: ['Sent', 'st-sent'] };
 const sendStatus = (s) => { const [l, c] = SEND_STATUS[s.tracking ? 'sent' : s.status] || SEND_STATUS.optional; return `<span class="status ${c}">${l}</span>`; };
 
 function sendCard(s) {
@@ -524,7 +524,7 @@ function bags() {
       <div><span class="pics">${I.backpack(40)}</span><p>Backpacks only</p></div>
     </div>
     <div class="section"><p class="section-title">Sending suitcases ahead</p>
-      <p class="sub" style="margin:-4px 0 10px">The hotel front desk sends them to the next hotel for us. ${esc(T.bags.cost)}.</p>
+      <p class="sub" style="margin:-4px 0 10px">We hand them in at the hotel front desk and they go to the next hotel for us. Tap one for the details.</p>
       <div class="stack tight">${T.bags.sends.map(sendCard).join('')}</div></div>
     <div class="section"><p class="section-title">Day by day</p><div class="stack tight">
       ${T.bags.days.map((d) => `<a class="bag-day card-link" href="#/bagday/${d.id}"><div class="when">${esc(d.dates)}</div><div class="pics">${bagPics(d.where)}</div><p class="grow">${esc(d.text)}</p>${I.chevron(18)}</a>`).join('')}
@@ -539,10 +539,10 @@ function sendPage(id) {
   const to = T.hotels.find((h) => h.id === s.to);
   const facts = [
     ['Send on', fmt(s.date)], ['Bags ready by', s.readyBy], ['Where', s.readyWhere],
-    ['Goes to', hotelName(s.to)], ['Arrives', fmt(s.arrive)], ['Who sends them', T.bags.company], ['Cost', T.bags.cost]
+    ['Goes to', hotelName(s.to)], ['Arrives', s.arriveText || fmt(s.arrive)], ['Who sends them', s.company || T.bags.company], ['Cost', s.cost || T.bags.cost]
   ];
   return `<div class="screen">
-    ${header(`${esc(hotelName(s.from))} to ${esc(hotelName(s.to))}`, s.status === 'optional' ? 'Optional. Only if we decide to.' : 'Planned', 'var(--purple)')}
+    ${header(`${esc(hotelName(s.from))} to ${esc(hotelName(s.to))}`, s.status === 'optional' ? 'Optional. Only if we decide to.' : s.status === 'booked' ? 'Booked' : 'Planned', 'var(--purple)')}
     <div class="section"><div class="card pad">
       <dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     </div></div>
@@ -550,8 +550,8 @@ function sendPage(id) {
     <div class="note note-green">${I.backpack(44)}<div><p class="title">Your backpack</p><p>${esc(s.bagsNote)}</p></div></div>
     ${s.todo ? `<div class="note note-orange"><div><p class="title">Before we go</p><p>${esc(s.todo)}</p></div></div>` : ''}
     <div class="section">
-      <button type="button" class="btn ink" data-big="send:${s.id}">Show the front desk</button>
-      <div class="card pad" style="margin-top:12px"><p class="eyebrow">Tracking number</p><p class="title" style="margin-top:4px">${s.tracking ? esc(s.tracking) : 'Added once the bags are sent'}</p></div>
+      ${s.ticket ? `<a class="ticket-slot" href="#/ticket/${s.ticket}">${I.qr(40)}<p><b>Booked.</b> Tap for the QR code to show the front desk.</p></a>` : `<button type="button" class="btn ink" data-big="send:${s.id}">Show the front desk</button>`}
+      ${s.ref ? `<button type="button" class="card ref-card" data-copy="${esc(s.ref)}" style="margin-top:12px"><span class="eyebrow">${esc(s.refLabel || 'Booking number')}</span><span class="ref-big">${esc(s.ref)}</span><span class="copy-hint">Tap to copy</span></button>` : `<div class="card pad" style="margin-top:12px"><p class="eyebrow">Tracking number</p><p class="title" style="margin-top:4px">${s.tracking ? esc(s.tracking) : 'Added once the bags are sent'}</p></div>`}
     </div>
     ${to ? `<div class="section"><a class="card card-link" href="#/hotel/${to.id}">${I.hotel(40)}<span class="grow"><span class="eyebrow" style="display:block">Where they go</span><span class="title" style="display:block">${esc(to.short)}</span></span>${I.chevron()}</a></div>` : ''}
     <div class="end-space"></div>
@@ -907,7 +907,7 @@ function ticketPage(id) {
     ${header(esc(k.title), `${fmt(k.date)} · ${esc(k.detail)}`, '#FFC93C', true)}
     ${k.print ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">Print these before we go</p><p>The gates only take paper tickets.</p></div></div>` : ''}
     ${k.collect ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">${esc(k.collect.title)}</p><p>${esc(k.collect.text)}</p></div></div>` : ''}
-    ${qrs.length ? `<div class="section"><p class="section-title">Scan at the gate</p><div class="stack">${qrs.map((f) => `<figure class="card qr-card"><img data-file="${f.src}" data-zoom data-qr alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap the code to show it full screen. Turn your screen brightness up.</figcaption></figure>`).join('')}</div></div>` : ''}
+    ${qrs.length ? `<div class="section"><p class="section-title">${esc(k.qrTitle || 'Scan at the gate')}</p><div class="stack">${qrs.map((f) => `<figure class="card qr-card"><img data-file="${f.src}" data-zoom data-qr alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap the code to show it full screen. Turn your screen brightness up.</figcaption></figure>`).join('')}</div></div>` : ''}
     ${k.seats ? seatTickets(k) : ''}
     ${onBookedTicket(k)}
     ${(k.refs || []).length ? `<div class="section"><div class="stack tight">${k.refs.map((r) => `<button type="button" class="card ref-card" data-copy="${esc(r.value)}"><span class="eyebrow">${esc(r.label)}</span><span class="ref-big">${esc(r.value)}</span><span class="copy-hint">Tap to copy</span></button>`).join('')}</div></div>` : ''}
@@ -915,6 +915,7 @@ function ticketPage(id) {
     ${files.length ? `<div class="section"><p class="section-title">Tickets and QR codes</p><div class="stack">${files.map((f) => `<figure class="card ticket-pic"><img data-file="${f.src}" alt="${esc(f.label)}"><figcaption>${esc(f.label)}</figcaption></figure>`).join('')}</div></div>` : ''}
     <div class="section"><div class="stack tight">
       ${k.klook ? `<a class="btn klook" href="${KLOOK_BOOKINGS}" target="_blank" rel="noopener">Open in Klook ${I.external()}</a>` : ''}
+      ${(k.links || []).map((l) => `<a class="btn ink" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ${I.external()}</a>`).join('')}
       <a class="btn ink" href="${mailto(k.email, `${k.title}${k.refs && k.refs[0] ? ` (${k.refs[0].value})` : ''}`, `Hello,\n\nAbout our booking: ${k.title}, ${fmt(k.date)}.\n${(k.refs || []).map((r) => `${r.label}: ${r.value}`).join('\n')}\n\n\n\nThank you,\n${S.me() || ''}`)}">Email about this booking</a>
     </div></div>
     ${(k.notes || []).length ? `<div class="section"><div class="card pad"><ul class="bullets">${k.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></div>` : ''}
@@ -1786,7 +1787,7 @@ function itemsFor(date) {
   });
   T.hotels.filter((h) => h.checkOut === date).forEach((h) => add(clockOf(h.checkOutTime, 660), I.hotel(36), `Check out of ${h.short}`, `By ${h.checkOutTime}. Check under the beds!`, `#/hotel/${h.id}`));
   T.hotels.filter((h) => h.checkIn === date).forEach((h) => add(clockOf(h.checkInTime, 900), I.hotel(36), `Check in at ${h.short}`, `Check-in ${h.checkInTime}`, `#/hotel/${h.id}`));
-  ((T.bags || {}).sends || []).filter((s) => s.date === date && s.status === 'planned').forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
+  ((T.bags || {}).sends || []).filter((s) => s.date === date && (s.status === 'planned' || s.status === 'booked')).forEach((s) => add(clockOf(s.readyBy, 540), I.truck(36), 'Big suitcases go to the front desk', s.readyWhere, `#/send/${s.id}`));
   T.places.filter((p) => p.date === date).forEach((p) => add(-1, `<img class="ci-img" src="${p.img}" alt="">`, p.name, p.note, `#/place/${p.id}`));
   if (hotelFor(date) && (T.dinners || {})[hotelFor(date).id]) {
     const v = S.votes(date);

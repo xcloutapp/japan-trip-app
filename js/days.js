@@ -66,7 +66,7 @@ const placeLabel = (T, world, key) => {
 };
 
 export function daysScreen(ctx, arg) {
-  const { T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps } = ctx;
+  const { T, I, esc, fmt, header, hotelFor, today, dayStory } = ctx;
   const all = (T.days || []).map((x) => x.date);
   const t = today();
   const date = all.includes(arg) ? arg : all.includes(t) ? t : all[0];
@@ -81,50 +81,44 @@ export function daysScreen(ctx, arg) {
     </a>`;
   }).join('');
 
-  const tonight = info.hotel
-    ? `<a class="card card-link tonight" href="#/hotel/${info.hotel.id}">${I.hotel(40)}<span class="grow"><span class="eyebrow">Tonight</span><span class="title" style="display:block">${esc(info.hotel.short)}</span><span class="sub" style="display:block">${esc(info.hotel.city)}</span></span>${I.chevron()}</a>`
-    : `<div class="card pad row">${info.js.some((j) => j.kind === 'plane') ? I.plane(48) : I.hotel(40)}<span class="grow"><span class="eyebrow">Tonight</span><span class="title" style="display:block">${info.js.some((j) => j.kind === 'plane') ? 'On the plane home' : 'Home in our own beds'}</span></span></div>`;
-
   const bagDays = (T.bags && T.bags.days) || [];
   const bd = [...bagDays].reverse().find((b) => b.date <= date);
-  const bagLabel = bd && ({ us: 'Suitcases and backpacks are with us', truck: 'Suitcases go on the truck today', pack: 'Backpacks only today' }[bd.where]);
-  const bagIcon = bd && bd.where === 'us' ? `${I.suitcase(26)}${I.backpack(26)}` : bd && bd.where === 'truck' ? I.truck(30) : I.backpack(26);
+  const bagLabel = bd && ({ us: 'Suitcases and backpacks with us', truck: 'Suitcases go on the truck', pack: 'Backpacks only' }[bd.where]);
+  const bagIcon = bd && bd.where === 'us' ? `${I.suitcase(20)}${I.backpack(20)}` : bd && bd.where === 'truck' ? I.truck(22) : I.backpack(20);
   const morning = (T.mornings || []).find((m) => m.date === date);
+  // The day's heading: where we go from and to on a moving day, else the city. The photos are in the chapters below.
+  const outH = T.hotels.find((h) => h.checkOut === date);
+  const dayHead = outH && info.hotel && outH !== info.hotel ? `${outH.city} to ${info.hotel.city}` : info.places.length ? info.places[0].name : info.title;
 
   const worlds = [...new Set(info.legs.map((l) => l.world))];
-  const closeTitle = { jp: 'Close up', asia: 'The flights', nsw: 'The drive' };
+  const closeTitle = { jp: 'Today on the map', asia: 'The flights', nsw: 'The drive' };
   const closeUps = (worlds.length ? worlds : ['jp']).map((w) => `<div class="dmap close" data-close="${w}"><p class="dmap-label">${closeTitle[w]}</p></div>`).join('');
 
   return `<div class="screen days-screen">
     ${header('Days', 'Tap a day to see where we are and what is on', 'var(--teal)')}
     <div class="day-tiles" role="list">${tiles}</div>
-    <div class="section" style="padding-top:4px">
+    <div class="section" style="padding-top:4px"><div class="day-hero">
       <p class="eyebrow">Day ${n} of ${all.length} · ${esc(fmt(date))}</p>
-      <h2 class="day-title">${esc(info.title)}</h2>
-    </div>
+      <h2 class="day-title">${esc(dayHead)}</h2>
+      ${morning && morning.headline ? `<p class="sub">${esc(morning.headline)}</p>` : ''}
+      ${bd ? `<a class="dh-bags" href="#/bagday/${bd.id}"><span class="bag-ic">${bagIcon}</span>${esc(bagLabel || 'Our bags')} ${I.chevron(12)}</a>` : ''}
+    </div></div>
     ${info.js.length ? '' : `<div class="section"><div class="note note-blue" style="margin:0"><div><p class="title">Nothing booked today</p><p>A free day in ${esc(info.city)}. Add your ideas below.</p></div></div></div>`}
     ${ctx.disneyTile ? ctx.disneyTile(date) : ''}
     ${ctx.parkCard ? ctx.parkCard(date) : ''}
-    ${daySteps(date)}
-    <div class="section"><div class="stack tight">
-      ${morning ? `<a class="card card-link pad row" href="#/morning/${date}">${I.clock(34)}<span class="grow"><span class="title" style="display:block;font-size:16px">Morning plan</span><span class="sub" style="display:block">${esc(morning.headline || 'Times for bags, breakfast and downstairs')}</span></span>${I.chevron()}</a>` : ''}
-      ${bd ? `<a class="card card-link pad row" href="#/bagday/${bd.id}"><span class="bag-ic">${bagIcon}</span><span class="grow"><span class="title" style="display:block;font-size:16px">${esc(bagLabel || 'Bags')}</span><span class="sub" style="display:block">${esc(bd.text)}</span></span>${I.chevron()}</a>` : ''}
-    </div></div>
-    ${info.places.length ? `<div class="section"><p class="section-title">Big things today</p><div class="stack">${info.places.map(placeCard).join('')}</div></div>` : ''}
-    <div class="section">${tonight}</div>
+    ${dayStory(date)}
     ${ctx.ideasBlock ? ctx.ideasBlock(date) : ''}
     ${plansBlock(ctx, date)}
-    <div class="section"><p class="section-title">Maps</p>
-      <div class="dmap wide${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? '' : ' tall'}" data-wide><p class="dmap-label">${info.here.world === 'jp' && info.legs.every((l) => l.world === 'jp') ? 'Where in Japan' : 'Where in the world'}</p></div>
+    <div class="section">
       ${closeUps}
       <div class="dmap-key"><span><i class="here-dot"></i>Where we are</span><span><i class="k-thick"></i>With suitcases</span><span><i class="k-dash"></i>Backpacks only</span></div>
       <a class="small-link" href="#/map">Open the zoomable trip map ${I.chevron(14)}</a>
     </div>
-    <div class="section"><p class="section-title">The whole trip</p><div class="list">
-      <a class="lrow" href="#/trip"><span class="lthumb doc-ic">${I.bulletTrain(30)}</span><span class="grow"><b>Getting around</b><small>Every train, van, bus and flight</small></span>${I.chevron(16)}</a>
-      <a class="lrow" href="#/hotels"><span class="lthumb doc-ic">${I.hotel(28)}</span><span class="grow"><b>Hotels</b><small>Where we sleep each night</small></span>${I.chevron(16)}</a>
-      <a class="lrow" href="#/places"><span class="lthumb doc-ic">${I.tripMap(28)}</span><span class="grow"><b>Places</b><small>The big things we're seeing</small></span>${I.chevron(16)}</a>
-      <a class="lrow" href="#/bags"><span class="lthumb doc-ic">${I.suitcase(24)}</span><span class="grow"><b>Our bags</b><small>Where the suitcases are each day</small></span>${I.chevron(16)}</a>
+    <div class="section"><div class="whole-trip">
+      <a href="#/trip">${I.bulletTrain(30)}<span>Getting around</span></a>
+      <a href="#/hotels">${I.hotel(26)}<span>Hotels</span></a>
+      <a href="#/places">${I.tripMap(26)}<span>Places</span></a>
+      <a href="#/bags">${I.suitcase(24)}<span>Our bags</span></a>
     </div></div>
     <p class="small-print">Map outlines: Global Map Japan (GSI) and Natural Earth.</p>
     <div class="end-space"></div>
@@ -149,14 +143,14 @@ function plansBlock({ esc, I }, date) {
     </div>`;
   }).join('');
   const form = me
-    ? `<form id="planform" class="card pad plan-form" data-date="${date}">
+    ? `<details class="plan-add"><summary class="btn ink">Add an idea for this day</summary><form id="planform" class="card pad plan-form" data-date="${date}">
         <label>What's the idea?<input class="text-input" name="what" required maxlength="120" placeholder="e.g. Ramen at Ichiran, Dotonbori" autocomplete="off"></label>
         <div class="plan-row">
           <label>When (if known)<input class="text-input" name="time" maxlength="20" placeholder="e.g. 6:30pm" autocomplete="off"></label>
         </div>
         <label>Note or link (optional)<input class="text-input" name="note" maxlength="300" placeholder="Paste a website or add a note" autocomplete="off"></label>
         <button class="btn ink" type="submit">Add to this day</button>
-      </form>`
+      </form></details>`
     : `<a class="card card-link pad" href="#/me"><span class="grow"><span class="title" style="display:block">Who are you?</span><span class="sub" style="display:block">Pick your name to add plans.</span></span>${I.chevron()}</a>`;
   return `<div class="section">
     <p class="section-title">Our plans for this day</p>
@@ -216,7 +210,7 @@ const dotSvg = ([x, y], label, W, esc) => {
 export async function wireDays(root, ctx) {
   const { T, I, esc, hotelFor } = ctx;
   const box = root.querySelector('[data-wide]');
-  if (!box) return;
+  if (!root.querySelector('[data-close]')) return;
   const date = (location.hash.split('/')[2]) || '';
   const all = (T.days || []).map((x) => x.date);
   const t = ctx.today();
@@ -228,7 +222,7 @@ export async function wireDays(root, ctx) {
   const sea = (W, H) => `<rect width="${W}" height="${H}" class="map-sea"/>`;
 
   // Wide map: all of Japan with a red box around today, or Sydney to Japan on flying and driving days.
-  {
+  if (box) {
     const W = box.clientWidth; const H = box.clientHeight;
     const abroad = info.legs.some((l) => l.world !== 'jp') || info.here.world !== 'jp';
     const w = abroad ? 'asia' : 'jp';

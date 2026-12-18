@@ -68,68 +68,148 @@ function journeyCard(j) {
   const bags = j.bags === 'big' ? 'Big bags' : j.bags === 'small' ? 'Backpacks' : 'Day bags';
   return `<a class="lrow jrow" href="#/journey/${j.id}">${j.photo ? `<img class="lthumb" src="${j.photo}" alt="" loading="lazy">` : `<span class="lthumb">${I.kindTile(j.kind, 44)}</span>`}<span class="grow"><b>${esc(j.title)}</b><small>${first ? `${esc(first)} · ` : ''}${esc(j.sub)}</small><small>${bags}</small></span>${flag}${I.chevron(16)}</a>`;
 }
-// Day screen, top part: every step of the day in time order (morning times, each journey's steps with its
-// tickets and front-desk cards, check-out, check-in, dinner), then the tickets and codes for that day.
-function daySteps(date) {
-  const blocks = [];
-  // Morning plan times (wake up, breakfast, bags, lobby) and checking out come first: they happen before we leave.
-  const early = (x) => /^#\/morning\//.test(x.href) || /^Check out/.test(x.title);
-  itemsFor(date).filter((x) => x.mins >= 0 && !/^#\/journey\//.test(x.href)).forEach((x) => blocks.push({
-    mins: x.mins - (early(x) ? 24 * 60 : 0),
-    html: `<a class="up-item" href="${x.href}"><span class="up-time">${showClock(x.mins)}</span><span class="up-ico">${x.icon}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${I.chevron(16)}</a>`
-  }));
-  T.journeys.filter((j) => j.date === date).forEach((j) => {
-    const first = j.steps.map((s) => clockOf(s.time, null)).find((x) => x !== null);
-    const bookings = j.bookings || [];
-    const st = status(j);
-    const steps = j.steps.map((s, i) => {
-      const b = s.booking && bookings.find((x) => x.id === s.booking);
-      const back = s.back && !(j.steps[i - 1] || {}).back ? `<p class="ds-back">${I.hotel(20)} Getting back to the hotel</p>` : '';
-      return `${back}<div class="ds-step">
-        <span class="ds-ico">${I.kindTile(s.kind, 36, true)}</span>
-        <div class="grow">
-          <a class="ds-open" href="#/step/${j.id}.${i}"><span class="grow">
-          ${s.time ? `<span class="ds-time">${esc(s.time)}</span>` : ''}
-          <span class="ds-title">${esc(s.title)}</span>
-          ${s.detail ? `<span class="ds-detail">${esc(s.detail)}</span>` : ''}
-          ${s.go ? `<span class="ds-map">${I.tripMap(18)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}${s.go.pics && s.go.pics.length ? ` · 📷 ${s.go.pics.length} photo${s.go.pics.length > 1 ? "s" : ""}` : ''}</span>` : ''}
-          </span>${I.chevron(16)}</a>
-          ${s.taxi ? taxiSlot(s.taxi) : ''}
-          ${b && b.status === 'booked' && b.ticket ? `<a class="ds-tix" href="#/ticket/${b.ticket}">${I.qr(22)} Show ticket</a>` : ''}
-          ${s.story && storyOf(s.story) ? `<a class="ds-tix ds-story" href="#/story/${s.story}">📖 ${esc(storyOf(s.story).button || 'Read the story')}</a>` : ''}
-        </div>
-      </div>`;
-    }).join('');
-    blocks.push({
-      mins: first ?? 9 * 60,
-      html: `<div class="ds-journey">
-        <a class="ds-head" href="#/journey/${j.id}"><span class="up-ico">${I.kindTile(j.kind, 40, true)}</span><span class="grow"><b>${esc(j.title)}</b><small>${esc(j.sub)}</small></span>${st === 'book' && isGrownUp() ? '<span class="flag red">To book</span>' : st === 'idea' ? '<span class="flag idea">Idea</span>' : ''}<span class="ds-more">Details ${I.chevron(14)}</span></a>
-        <div class="ds-steps">${steps}</div>
-      </div>`
-    });
-  });
-  blocks.sort((a, b) => a.mins - b.mins);
-
-  // Tickets and codes for the day: anything booked on today's journeys, tickets dated today,
-  // the flights on flying days and the arrival QR codes on the day we land in Japan.
-  const ids = [];
-  const want = (id) => { if (id && !ids.includes(id) && T.tickets.some((k) => k.id === id)) ids.push(id); };
-  T.journeys.filter((j) => j.date === date).forEach((j) => {
-    if (j.kind === 'plane') want('flights');
-    (j.steps || []).forEach((s) => { const b = (j.bookings || []).find((x) => x.id === s.booking); if (b && b.status === 'booked') want(b.ticket); });
-  });
-  T.tickets.filter((k) => k.date === date).forEach((k) => want(k.id));
+// The day as a story in photo chapters: the morning at the hotel, then each journey, then tonight's hotel.
+// Every time, ticket and place shows once. Morning-plan times that a journey step already covers are left
+// out, tickets sit on the step they are for, places sit in the chapter they belong to.
+// now: the Today tab. Steps already done are greyed with a tick, the one we are on is marked, and
+// chapters that are finished or still to come fold to one photo row.
+function storyNowMins(date) {
+  const q = new URLSearchParams(location.search).get('now');
+  if (q && /^\d{1,2}:\d{2}$/.test(q)) { const [h, m] = q.split(':').map(Number); return h * 60 + m; }
+  const d = new Date();
+  if (iso(d) !== date) return iso(d) < date ? -1 : 24 * 60;
+  return d.getHours() * 60 + d.getMinutes();
+}
+function buildStory(date) {
+  const js = T.journeys.filter((j) => j.date === date).map((j) => ({ j, first: j.steps.map((s) => clockOf(s.time, null)).find((x) => x !== null) ?? 9 * 60 }))
+    .sort((a, b) => a.first - b.first).map((x) => x.j);
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const allSteps = js.flatMap((j) => j.steps.map((s) => ({ s, mins: clockOf(s.time, null) })));
+  const covered = (x) => allSteps.some(({ s, mins }) => mins === x.mins || norm(s.title) === norm(x.title)
+    || norm(s.title).includes(norm(showClock(x.mins))));
   const me = S.me();
-  const tix = ids.map((id) => T.tickets.find((k) => k.id === id)).map((k) => {
+  const tixBtn = (id) => {
+    const k = T.tickets.find((x) => x.id === id);
+    if (!k) return '';
     const seat = me && (k.seats || []).find((s) => s.name === me);
-    const sub = seat ? `Your seat: car ${seat.car}, seat ${seat.seat}` : k.refs && k.refs[0] ? k.refs[0].value : (k.detail || '');
-    return `<a class="lrow" href="#/ticket/${k.id}"><span class="lthumb">${I.kindTile(k.kind, 40)}</span><span class="grow"><b>${esc(k.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="tix-btn">Show</span></a>`;
+    return `<a class="st-tix" href="#/ticket/${k.id}">${I.qr(30)}<span class="grow"><b>${seat || (k.seats || []).length ? 'Show my ticket' : 'Show the ticket'}</b><small>${seat ? `Your seat: car ${esc(seat.car)}, seat ${esc(seat.seat)}` : esc(k.title)}</small></span>${I.chevron(16)}</a>`;
+  };
+  const row = (o) => ({ mins: null, time: '', icon: '', title: '', sub: '', href: '', tags: [], extra: '', ...o });
+  const arrive = Math.max(-1, ...allSteps.map((x) => x.mins ?? -1));
+  // Rows a journey step already says: check-in when a step checks us in, dinner when we only arrive late at night.
+  const said = (x) => (/^Check in/.test(x.title) && allSteps.some(({ s }) => /check[ -]?in/i.test(s.title)))
+    || (/^#\/dinner\//.test(x.href) && arrive >= 20 * 60);
+  const extra = itemsFor(date).filter((x) => x.mins >= 0 && !/^#\/journey\//.test(x.href) && !said(x) && !(/^#\/morning\//.test(x.href) && covered(x)))
+    .map((x) => row({ mins: x.mins, time: showClock(x.mins), icon: `<span class="st-ic">${x.icon}</span>`, title: x.title, sub: x.sub, href: x.href, hl: /^#\/morning\//.test(x.href) && /downstairs|lobby/i.test(x.title) }));
+  const firstStart = js.length ? Math.min(...js.map((j) => j.steps.map((s) => clockOf(s.time, null)).find((x) => x !== null) ?? 9 * 60)) : 24 * 60;
+  const early = (x) => /^#\/morning\//.test(x.href) || /^Check out/.test(x.title);
+  const morningRows = extra.filter((x) => x.mins < firstStart || (early(x) && !js.length));
+  const laterRows = extra.filter((x) => !morningRows.includes(x));
+  const chapters = [];
+  const outH = T.hotels.find((h) => h.checkOut === date);
+  const stayH = hotelFor(date);
+  const wakeH = outH || (stayH && stayH.checkIn !== date ? stayH : null);
+  const bagChip = (b) => b === 'big' ? `<span class="st-bag">${I.suitcase(18)}${I.backpack(18)} Suitcases</span>` : b === 'small' ? `<span class="st-bag">${I.backpack(18)} Backpacks only</span>` : '';
+  if (morningRows.length) {
+    chapters.push({ title: wakeH ? `Morning at ${wakeH.short}` : 'Morning at home', img: wakeH && wakeH.img, kind: 'walk', hotel: true,
+      link: morningFor(date) ? [`#/morning/${date}`, isGrownUp() ? 'Change times' : 'Morning plan'] : null, rows: morningRows.sort((a, b) => a.mins - b.mins) });
+  }
+  js.forEach((j) => {
+    const bookings = j.bookings || [];
+    const rows = j.steps.map((s, i) => {
+      const b = s.booking && bookings.find((x) => x.id === s.booking);
+      const pics = (s.go && s.go.pics) || [];
+      const tags = [];
+      if (s.go) tags.push(`${I.tripMap(16)} Map${s.go.time ? ` · ${esc(s.go.time)}` : ''}`);
+      if (pics.length > 1) tags.push(`📷 ${pics.length} photos`);
+      return row({
+        mins: clockOf(s.time, null), time: s.time || '', title: s.title, sub: s.detail, href: `#/step/${j.id}.${i}`, tags,
+        icon: pics.length ? `<img class="st-thumb" src="${esc(pics[0][0])}" alt="" loading="lazy">` : `<span class="st-ic">${I.kindTile(s.kind, 36, true)}</span>`,
+        back: s.back && !(j.steps[i - 1] || {}).back,
+        extra: `${s.taxi ? taxiSlot(s.taxi) : ''}${b && b.status === 'booked' && b.ticket ? tixBtn(b.ticket) : ''}${s.story && storyOf(s.story) ? `<a class="st-tix st-story" href="#/story/${s.story}">📖 <span class="grow"><b>${esc(storyOf(s.story).button || 'Read the story')}</b></span>${I.chevron(16)}</a>` : ''}`
+      });
+    });
+    // Morning-plan times that fall inside this journey go in among its steps, by time.
+    const start = rows.map((r) => r.mins).find((m) => m !== null) ?? 9 * 60;
+    const lastM = [...rows].reverse().map((r) => r.mins).find((m) => m !== null) ?? start;
+    laterRows.filter((x) => /^#\/morning\//.test(x.href) && x.mins >= start && x.mins <= lastM && !x.used).forEach((x) => {
+      x.used = true;
+      const at = rows.findIndex((r) => r.mins !== null && r.mins > x.mins);
+      rows.splice(at < 0 ? rows.length : at, 0, x);
+    });
+    const st = status(j);
+    const foot = [];
+    if (j.kind === 'plane' && T.tickets.some((k) => k.id === 'flights')) foot.push(tixBtn('flights'));
+    if (j.kind === 'plane' && date === T.start && T.vjwCodes) foot.push(`<a class="st-tix" href="#/doc/vjw">${I.qr(30)}<span class="grow"><b>Visit Japan Web QR codes</b><small>Immigration and customs when we land</small></span>${I.chevron(16)}</a>`);
+    const place = T.places.find((p) => p.date === date && p.id === j.id);
+    chapters.push({ title: j.title, img: j.photo || (place && place.img), kind: j.kind, jid: j.id, bags: bagChip(j.bags),
+      flag: st === 'book' && isGrownUp() ? '<span class="flag red">To book</span>' : st === 'idea' ? '<span class="flag idea">Idea</span>' : '',
+      link: [`#/journey/${j.id}`, 'Details'], rows, foot, places: place ? [place] : [] });
   });
-  const vjw = T.journeys.some((j) => j.date === date && j.kind === 'plane') && date === T.start && T.vjwCodes
-    ? `<a class="lrow" href="#/doc/vjw"><span class="lthumb doc-ic">${I.qr(30)}</span><span class="grow"><b>Visit Japan Web QR codes</b><small>Immigration and customs when we land</small></span><span class="tix-btn">Show</span></a>` : '';
-
-  return `${blocks.length ? `<div class="section"><p class="section-title">Steps for the day</p><div class="up-list">${blocks.map((b) => b.html).join('')}</div></div>` : ''}
-    ${tix.length || vjw ? `<div class="section"><p class="section-title">Tickets and codes</p><div class="list">${tix.join('')}${vjw}</div></div>` : ''}`;
+  const tonightH = hotelFor(date);
+  const left = laterRows.filter((x) => !x.used);
+  // Check-in opens before we get there: show it without a time, first thing tonight.
+  left.forEach((x) => { if (/^Check in/.test(x.title) && x.mins < arrive) { x.mins = -1; x.time = ''; } });
+  const placesLeft = T.places.filter((p) => p.date === date && !js.some((j) => j.id === p.id));
+  if (tonightH && (left.length || placesLeft.length || tonightH !== wakeH)) {
+    chapters.push({ title: `Tonight: ${tonightH.short}`, img: tonightH.img, kind: 'walk', tonight: true, hotel: true,
+      link: [`#/hotel/${tonightH.id}`, 'Hotel'], rows: left.sort((a, b) => a.mins - b.mins), places: placesLeft });
+  } else if (chapters.length) {
+    const last = chapters[chapters.length - 1];
+    last.rows.push(...left.sort((a, b) => a.mins - b.mins));
+    last.places = [...(last.places || []), ...placesLeft];
+  }
+  // Tickets for the day that no step carries (bought in the app, or dated today only).
+  const shown = new Set(js.flatMap((j) => j.steps.map((s) => ((j.bookings || []).find((b) => b.id === s.booking) || {}).ticket)).filter(Boolean));
+  if (js.some((j) => j.kind === 'plane')) shown.add('flights');
+  const other = T.tickets.filter((k) => k.date === date && !shown.has(k.id));
+  return { chapters, other, tixBtn };
+}
+function storyRow(r, cls = '') {
+  const m = /^(\d{1,2}:\d{2})\s*(am|pm)\b/i.exec(r.time || '');
+  const time = m ? `${m[1]}<small>${m[2].toLowerCase()}</small>` : `<small>${esc(r.time || '')}</small>`;
+  return `${r.back ? `<p class="ds-back">${I.hotel(20)} Getting back to the hotel</p>` : ''}<div class="st-row${r.hl ? ' hl' : ''}${cls}">
+    <a class="st-open" href="${r.href}"><span class="st-time">${time}</span>${r.icon}<span class="grow"><b>${esc(r.title)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}${r.tags.length ? `<span class="st-tags">${r.tags.map((t) => `<i>${t}</i>`).join('')}</span>` : ''}</span>${cls.includes('done') ? `<span class="st-done" aria-label="Done">✓</span>` : I.chevron(16)}</a>
+    ${r.extra ? `<div class="st-extra">${r.extra}</div>` : ''}
+  </div>`;
+}
+const storyBanner = (c, n) => `<div class="st-banner${c.hotel ? ' hotel' : ''}${c.img ? '' : ' plain'}">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : `<span class="st-noimg" style="background:${(I.KIND[c.kind] || I.KIND.walk).tint}">${I.kindTile(c.kind, 64, true)}</span>`}
+  <span class="st-num${c.tonight ? ' night' : ''}">${n}</span>${c.bags ? `<span class="st-bags">${c.bags}</span>` : ''}</div>`;
+function dayStory(date, { now = false } = {}) {
+  const { chapters, other } = buildStory(date);
+  if (!chapters.length && !other.length) return '';
+  const nowM = now ? storyNowMins(date) : null;
+  // Which rows are done: a row is done once the next timed row has started.
+  const flat = chapters.flatMap((c, ci) => c.rows.map((r) => ({ r, ci })));
+  let lastM = -1;
+  flat.forEach((x) => { if (x.r.mins !== null && x.r.mins >= 0) lastM = x.r.mins; x.m = x.r.mins !== null && x.r.mins >= 0 ? x.r.mins : lastM; });
+  const curI = now ? flat.reduce((a, x, i) => (x.m <= nowM && x.m >= 0 ? i : a), -1) : -1;
+  const openCh = now ? (curI >= 0 ? flat[curI].ci : 0) : -1;
+  const html = chapters.map((c, ci) => {
+    const rowsH = c.rows.map((r) => {
+      const i = flat.findIndex((x) => x.r === r);
+      return storyRow(r, now && i < curI ? ' done' : now && i === curI ? ' cur' : '');
+    }).join('');
+    const placeH = (c.places || []).map((p) => `<a class="st-more" href="#/place/${p.id}">${p.img === c.img ? `<span class="st-ic">${I.tripMap(30)}</span>` : `<img src="${esc(p.img)}" alt="" loading="lazy">`}<span class="grow"><b>Explore ${esc(p.name)}</b><small>${esc(p.note || '')}</small></span>${I.chevron(16)}</a>`).join('');
+    const span = c.rows.map((r) => r.mins).filter((m) => m !== null && m >= 0);
+    const when = span.length ? `${showClock(span[0])}${span.length > 1 ? ` to ${showClock(span[span.length - 1])}` : ''}` : '';
+    const head = `<div class="st-head"><span class="grow"><b>${esc(c.title)}</b>${when ? `<small>${when}</small>` : ''}</span>${c.flag || ''}${c.link ? `<a class="st-link" href="${c.link[0]}">${esc(c.link[1])} ${I.chevron(12)}</a>` : ''}</div>`;
+    const body = `${head}<div class="st-rows">${rowsH}</div>${(c.foot || []).length ? `<div class="st-extra">${c.foot.join('')}</div>` : ''}${placeH}`;
+    if (!now || ci === openCh) return `<section class="st-ch">${storyBanner(c, ci + 1)}${body}</section>`;
+    const done = ci < openCh;
+    return `<details class="st-ch st-fold${done ? ' was' : ''}"><summary>${c.img ? `<img src="${esc(c.img)}" alt="">` : `<span class="st-noimg sm" style="background:${(I.KIND[c.kind] || I.KIND.walk).tint}">${I.kindTile(c.kind, 40, true)}</span>`}<span class="grow"><b>${ci + 1} · ${esc(c.title)}</b><small>${done ? 'Done' : when || 'Later'}${c.rows.some((r) => r.extra.includes('st-tix')) ? ' · ticket inside' : ''}</small></span>${done ? '<span class="st-done" aria-label="Done">✓</span>' : I.chevron(16)}</summary>${body}</details>`;
+  }).join('');
+  const otherH = other.length ? `<div class="section"><p class="section-title">Other tickets today</p><div class="list">${other.map((k) => `<a class="lrow" href="#/ticket/${k.id}"><span class="lthumb">${I.kindTile(k.kind, 40)}</span><span class="grow"><b>${esc(k.title)}</b>${k.detail ? `<small>${esc(k.detail)}</small>` : ''}</span><span class="tix-btn">Show</span></a>`).join('')}</div></div>` : '';
+  return `<div class="section st-story">${html}</div>${otherH}`;
+}
+// What is happening now and next on the Today tab, from the same rows as the story.
+function storyNow(date) {
+  const { chapters } = buildStory(date);
+  const nowM = storyNowMins(date);
+  const flat = chapters.flatMap((c) => c.rows.map((r) => ({ r, c })));
+  let cur = null; let next = null;
+  flat.forEach((x) => { if (x.r.mins === null || x.r.mins < 0) return; if (x.r.mins <= nowM) cur = x; else if (!next) next = x; });
+  return { cur, next, nowM };
 }
 // One step of a journey, opened from a day or a journey: a street map with the way to go, how long it
 // takes, which line and platform, and buttons for turn-by-turn directions in Apple Maps or Google Maps.
@@ -219,7 +299,6 @@ function home() {
   const items = during ? itemsFor(t).filter((x) => x.mins >= 0 && !(lobby && x.title === lobby.title) && !rest.some((r) => r.title === x.title)).sort((a, b) => a.mins - b.mins) : [];
   const allDay = during ? itemsFor(t).filter((x) => x.mins < 0) : [];
   const nowD = new Date();
-  const nextUp = items.find((x) => t > iso(nowD) || x.mins >= nowD.getHours() * 60 + nowD.getMinutes());
   const ready = readyGaps();
   const msg = S.messages().slice(-1)[0];
   const n = unread();
@@ -240,21 +319,30 @@ function home() {
     </a>`; })() : ''}
     ${before ? `${todo.length && isGrownUp() ? `<div class="section"><p class="h2">Still to book <span class="fam-n">${todo.length}</span></p><div class="list">${todo.map((b) => `<a class="lrow" href="#/journey/${b.journey.id}"><span class="lt">${dayNum(b.journey.date)}<i>Dec</i></span><span class="grow"><b>${esc(b.label)}</b><small>${esc(b.site || '')}</small></span><span class="flag red">Book</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
     <div class="section"><p class="h2">First day · ${fmt(T.start)}</p><div class="list">${itemsFor(T.start).sort((a, b) => a.mins - b.mins).map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${x.mins < 0 ? 'Later' : showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
-    ${during && !lobby && nextUp ? `<a class="now" href="${nextUp.href}">
-      <p class="now-k">Next</p>
-      <p class="now-t">${showClock(nextUp.mins).replace(/(am|pm)$/, '<span>$1</span>')}</p>
-      <p class="now-s">${esc(nextUp.title)}${nextUp.sub ? `<br>${esc(nextUp.sub)}` : ''}</p>
-    </a>` : ''}
-    ${lobby ? `<a class="now" href="#/morning/${t}">
+    ${(() => {
+      const sn = during ? storyNow(t) : null;
+      const lobbyM = lobby ? clockOf(lobby.time, null) : null;
+      if (lobby && (!sn || lobbyM === null || sn.nowM <= lobbyM)) return `<a class="now" href="#/morning/${t}">
       <p class="now-k">Be downstairs by</p>
       <p class="now-t">${esc(lobby.time.replace(/(am|pm)$/, ''))}<span>${esc((lobby.time.match(/(am|pm)$/) || [''])[0])}</span></p>
-      <p class="now-s">${rest.map((r) => `${esc(r.title)} ${esc(r.time)}`).join(' · ')}${lobby.detail ? `<br>${esc(lobby.detail)}` : ''}</p>
-    </a>` : ''}
-    ${k ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
+      <p class="now-s">${esc(lobby.title)}${lobby.detail ? ` · ${esc(lobby.detail)}` : ''}</p>
+    </a>`;
+      const x = sn && (sn.cur || sn.next);
+      if (!x) return '';
+      const pic = (/src="([^"]+)"/.exec(x.r.icon) || [])[1] || x.c.img;
+      const tm = showClock(x.r.mins);
+      return `<a class="now now-pic" href="${x.r.href}">${pic ? `<img src="${esc(pic)}" alt="">` : ''}<div class="now-body">
+      <p class="now-k">${sn.cur ? 'Now' : 'Next'} · ${esc(x.c.title)}</p>
+      <p class="now-t">${tm.replace(/(am|pm)$/, '<span>$1</span>')}</p>
+      <p class="now-s">${esc(x.r.title)}</p>
+      ${sn.cur && sn.next ? `<p class="now-n">Next: ${showClock(sn.next.r.mins)} ${esc(sn.next.r.title)}</p>` : ''}
+    </div></a>`;
+    })()}
+    ${k && k.date !== t ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
     ${disneyTile({ T, esc, today })}
     ${during ? parkCard({ T, I, esc }, t) : ''}
     ${during ? todayTix(t) : ''}
-    ${during ? `<div class="today-steps">${daySteps(t)}</div><p class="small-print"><a href="#/days/${t}">Open the whole day ${I.chevron(12)}</a></p>` : ''}
+    ${during ? `<div class="today-steps">${dayStory(t, { now: true })}</div><p class="small-print"><a href="#/days/${t}">See today on the Days tab ${I.chevron(12)}</a></p>` : ''}
     ${!during && (items.length || allDay.length) ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
     ${msg && !n ? `<div class="section"><p class="h2">Family</p><a class="list lrow msg" href="#/chat/family"><span class="grow"><b>${esc(msg.from)}</b><small>${esc(msg.text)}</small></span>${I.chevron(16)}</a></div>` : ''}
     <div class="section"><div class="quick">
@@ -1912,7 +2000,7 @@ const BACK = {
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
-const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, daySteps, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
+const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, dayStory, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
 const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp });
 const parkCtx = () => ({ get T() { return T; }, esc, fmt, today, render });
 const tixCtx = () => ({ get T() { return T; }, S, esc, fmt, parse, iso, today, header, render, isGrownUp, shrink, sealBlob, openSealed, zoom, addSaveButton, flash, andList });

@@ -73,24 +73,24 @@ const PARKS = {
       mysterious: ['Mysterious Island (volcano)', '🌋', 0, 7]
     },
     things: {
-      soaring: ['Soaring: Fantastic Flight', 'harbor', 'ride', [70, 110, 110, 70], 10, 'Flying over the world. Calm, everyone can do it'],
+      soaring: ['Soaring: Fantastic Flight', 'harbor', 'ride', [150, 170, 160, 110], 10, 'Flying over the world. Calm, everyone can do it'],
       fortress: ['Fortress Explorations', 'harbor', 'other', [0, 0, 0, 0], 20, 'Explore the fort and ship, no queue'],
-      journey: ['Journey to the Center of the Earth', 'mysterious', 'ride', [40, 80, 80, 50], 5, 'Dark ride then a fast burst out of the volcano'],
-      leagues: ['20,000 Leagues Under the Sea', 'mysterious', 'ride', [10, 25, 25, 15], 8, 'Gentle submarine ride'],
+      journey: ['Journey to the Center of the Earth', 'mysterious', 'ride', [90, 100, 95, 65], 5, 'Dark ride then a fast burst out of the volcano'],
+      leagues: ['20,000 Leagues Under the Sea', 'mysterious', 'ride', [20, 20, 20, 15], 8, 'Gentle submarine ride'],
       gyoza: ['Gyoza dog snack (Nautilus Galley)', 'mysterious', 'food', [10, 20, 20, 10], 15, 'Famous DisneySea snack'],
-      indy: ['Indiana Jones Adventure', 'lostriver', 'ride', [30, 60, 60, 40], 6, 'Bumpy jeep ride, big favourite'],
-      raging: ['Raging Spirits (coaster with a loop)', 'lostriver', 'ride', [20, 40, 40, 30], 3, 'Short coaster, goes upside down'],
-      frozen: ['Anna and Elsa\'s Frozen Journey', 'fantasy', 'ride', [90, 120, 120, 80], 8, 'Boat ride. Buy Premier Access first thing'],
-      rapunzel: ['Rapunzel\'s Lantern Festival', 'fantasy', 'ride', [50, 80, 80, 50], 5, 'Short, pretty boat ride'],
-      peterpan: ['Peter Pan\'s Never Land Adventure', 'fantasy', 'ride', [90, 120, 120, 60], 8, '3D flying ride. Queue is shorter late at night'],
-      tinkerbell: ['Fairy Tinker Bell\'s Busy Buggies', 'fantasy', 'ride', [30, 50, 50, 30], 4, 'Small, for little ones'],
-      sindbad: ['Sindbad\'s Storybook Voyage', 'arabian', 'ride', [5, 15, 15, 5], 10, 'Gentle boat ride with a catchy song'],
+      indy: ['Indiana Jones Adventure', 'lostriver', 'ride', [135, 155, 145, 100], 6, 'Bumpy jeep ride, big favourite'],
+      raging: ['Raging Spirits (coaster with a loop)', 'lostriver', 'ride', [45, 50, 50, 35], 3, 'Short coaster, goes upside down'],
+      frozen: ['Anna and Elsa\'s Frozen Journey', 'fantasy', 'ride', [120, 150, 140, 90], 8, 'Boat ride. Buy Premier Access first thing'],
+      rapunzel: ['Rapunzel\'s Lantern Festival', 'fantasy', 'ride', [60, 70, 65, 45], 5, 'Short, pretty boat ride'],
+      peterpan: ['Peter Pan\'s Never Land Adventure', 'fantasy', 'ride', [60, 70, 65, 45], 8, '3D flying ride. Queue is shorter late at night'],
+      tinkerbell: ['Fairy Tinker Bell\'s Busy Buggies', 'fantasy', 'ride', [30, 35, 30, 20], 4, 'Small, for little ones'],
+      sindbad: ['Sindbad\'s Storybook Voyage', 'arabian', 'ride', [5, 5, 5, 5], 10, 'Gentle boat ride with a catchy song'],
       genie: ['Genie lamp carousel and Arabian Coast', 'arabian', 'other', [5, 10, 10, 5], 15, ''],
       mermaid: ['Mermaid Lagoon (indoor, warm)', 'mermaid', 'other', [0, 0, 0, 0], 20, 'Good place to warm up'],
-      tower: ['Tower of Terror', 'american', 'ride', [40, 70, 70, 50], 8, 'Big drops in the dark. Brave ones'],
-      toystory: ['Toy Story Mania!', 'american', 'ride', [60, 90, 90, 60], 8, 'Shooting game, family score battle'],
-      steamer: ['DisneySea Electric Railway', 'american', 'ride', [10, 20, 20, 10], 6, 'Train to Port Discovery, rests the legs'],
-      nemo: ['Nemo & Friends SeaRider', 'discovery', 'ride', [15, 30, 30, 20], 8, 'Screen ride, can upset motion-sick tummies'],
+      tower: ['Tower of Terror', 'american', 'ride', [150, 170, 160, 110], 8, 'Big drops in the dark. Brave ones'],
+      toystory: ['Toy Story Mania!', 'american', 'ride', [135, 155, 145, 100], 8, 'Shooting game, family score battle'],
+      steamer: ['DisneySea Electric Railway', 'american', 'ride', [5, 5, 5, 5], 6, 'Train to Port Discovery, rests the legs'],
+      nemo: ['Nemo & Friends SeaRider', 'discovery', 'ride', [10, 15, 10, 10], 8, 'Screen ride, can upset motion-sick tummies'],
       jubilee: ['Sparkling Jubilee Celebration (harbor show)', 'harbor', 'show', [15, 15, 15, 15], 25, '25th birthday show on the water'],
       christmas: ['Disney Christmas Greeting (harbor)', 'harbor', 'show', [15, 15, 15, 15], 20, 'Christmas show on the water'],
       believe: ['Believe! Sea of Dreams (night show)', 'harbor', 'show', [30, 30, 30, 30], 30, 'Big night show on the harbor. Get a spot 30 min early'],
@@ -115,22 +115,22 @@ const PARKS = {
       tomorrow: ['Tomorrowland', '🚀', 5, 4]
     },
     things: {
-      beast: ['Enchanted Tale of Beauty and the Beast', 'beauty', 'ride', [70, 100, 100, 60], 9, 'The best ride in the park. Buy Premier Access first thing'],
-      baymax: ['The Happy Ride with Baymax', 'beauty', 'ride', [40, 60, 60, 40], 3, 'Fun, loud, whippy spinning ride'],
-      bigthunder: ['Big Thunder Mountain', 'western', 'ride', [40, 70, 70, 50], 5, 'Runaway mine train coaster'],
-      splash: ['Splash Mountain', 'critter', 'ride', [30, 60, 60, 30], 10, 'Big drop, front seats get wet. Ride in the warm middle of the day'],
+      beast: ['Enchanted Tale of Beauty and the Beast', 'beauty', 'ride', [120, 135, 130, 90], 9, 'The best ride in the park. Buy Premier Access first thing'],
+      baymax: ['The Happy Ride with Baymax', 'beauty', 'ride', [120, 135, 130, 90], 3, 'Fun, loud, whippy spinning ride'],
+      bigthunder: ['Big Thunder Mountain', 'western', 'ride', [90, 100, 95, 65], 5, 'Runaway mine train coaster'],
+      splash: ['Splash Mountain', 'critter', 'ride', [60, 70, 65, 45], 10, 'Big drop, front seats get wet. Ride in the warm middle of the day'],
       canoes: ['Beaver Brothers Explorer Canoes', 'critter', 'ride', [5, 10, 10, 0], 10, 'You paddle! Closes early'],
-      pirates: ['Pirates of the Caribbean', 'adventure', 'ride', [15, 30, 30, 20], 15, 'Classic boat ride'],
-      jungle: ['Jungle Cruise', 'adventure', 'ride', [20, 40, 40, 30], 10, 'Funny boat ride, better after dark'],
+      pirates: ['Pirates of the Caribbean', 'adventure', 'ride', [20, 20, 20, 15], 15, 'Classic boat ride'],
+      jungle: ['Jungle Cruise', 'adventure', 'ride', [10, 15, 10, 10], 10, 'Funny boat ride, better after dark'],
       tiki: ['Enchanted Tiki Room (sit and warm up)', 'adventure', 'show', [10, 10, 10, 10], 15, ''],
-      haunted: ['Haunted Mansion (Christmas version)', 'fantasy', 'ride', [30, 60, 60, 40], 15, 'Nightmare Before Christmas makeover'],
-      pooh: ['Pooh\'s Hunny Hunt', 'fantasy', 'ride', [40, 70, 60, 40], 5, 'Trackless ride, everyone loves it'],
-      peterpan: ['Peter Pan\'s Flight', 'fantasy', 'ride', [30, 50, 50, 30], 3, ''],
-      smallworld: ['it\'s a small world (Christmas)', 'fantasy', 'ride', [10, 20, 20, 10], 10, 'Christmas songs'],
+      haunted: ['Haunted Mansion (Christmas version)', 'fantasy', 'ride', [60, 70, 65, 45], 15, 'Nightmare Before Christmas makeover'],
+      pooh: ['Pooh\'s Hunny Hunt', 'fantasy', 'ride', [50, 60, 55, 40], 5, 'Trackless ride, everyone loves it'],
+      peterpan: ['Peter Pan\'s Flight', 'fantasy', 'ride', [30, 35, 30, 20], 3, ''],
+      smallworld: ['it\'s a small world (Christmas)', 'fantasy', 'ride', [5, 5, 5, 5], 10, 'Christmas songs'],
       castle: ['Photos at Cinderella Castle', 'fantasy', 'other', [0, 0, 0, 0], 15, ''],
-      startours: ['Star Tours', 'tomorrow', 'ride', [15, 30, 30, 20], 7, 'Motion simulator, skip if queasy'],
-      monsters: ['Monsters, Inc. Ride & Go Seek!', 'tomorrow', 'ride', [30, 50, 50, 30], 8, 'Torch tag game'],
-      gadget: ['Gadget\'s Go Coaster', 'toontown', 'ride', [20, 30, 30, 15], 2, 'Tiny coaster, a laugh'],
+      startours: ['Star Tours', 'tomorrow', 'ride', [5, 5, 5, 5], 7, 'Motion simulator, skip if queasy'],
+      monsters: ['Monsters, Inc. Ride & Go Seek!', 'tomorrow', 'ride', [60, 70, 65, 45], 8, 'Torch tag game'],
+      gadget: ['Gadget\'s Go Coaster', 'toontown', 'ride', [10, 10, 10, 5], 2, 'Tiny coaster, a laugh'],
       xmasparade: ['Toys Wondrous Christmas! (parade)', 'bazaar', 'show', [30, 30, 30, 30], 40, 'Christmas parade, only this season'],
       harmony: ['Disney Harmony in Color (parade)', 'bazaar', 'show', [20, 20, 20, 20], 40, 'Rides are quieter while it runs'],
       electrical: ['Electrical Parade Dreamlights', 'bazaar', 'show', [30, 30, 30, 30], 45, 'The night parade, lit up. Get a spot 30 min early'],
@@ -189,10 +189,13 @@ function readItems(T, date) {
   });
 }
 
+// Live waits from the parks' feed (js/live.js), per date. A wait someone typed in more recently wins.
+const LIVE = {};
+export function setLive(date, waits) { LIVE[date] = waits || {}; }
 function readWaits(date) {
   const w = (S.park(date).w) || {};
-  const out = {};
-  Object.entries(w).forEach(([id, raw]) => { try { const v = JSON.parse(raw); if (v && typeof v.m === 'number') out[id] = v; } catch { /* ignore */ } });
+  const out = { ...(LIVE[date] || {}) };
+  Object.entries(w).forEach(([id, raw]) => { try { const v = JSON.parse(raw); if (v && typeof v.m === 'number' && (!out[id] || v.at > out[id].at)) out[id] = v; } catch { /* ignore */ } });
   return out;
 }
 
@@ -555,7 +558,7 @@ export function parkScreen(ctx, arg) {
     <header class="bar plain"><div class="back-space"></div>
       <p class="eyebrow">${esc(fmt(date))} · ${doneN} of ${items.length} done</p>
       <h1>${esc(day.name || P.name)}</h1>
-      <p class="lead">${preview ? `Preview from opening time, ${esc(clock(opens))}. On the day it uses the real time.` : `It's ${esc(clock(real))}. ${factor > 1.15 ? 'Busier than usual.' : factor < 0.85 ? 'Quieter than usual.' : ''}`}</p>
+      <p class="lead">${preview ? `Preview from opening time, ${esc(clock(opens))}. On the day it uses the real time.` : `It's ${esc(clock(real))}. ${factor > 1.15 ? 'Busier than usual.' : factor < 0.85 ? 'Quieter than usual.' : ''}`}${Object.keys(LIVE[date] || {}).length ? ' Live waits on (ThemeParks.wiki), every 5 min.' : ''}</p>
     </header>
     <div class="section" style="padding-top:0">
       <p class="section-title">Our plan</p>

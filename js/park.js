@@ -783,6 +783,12 @@ export function markItem(T, date, id, st) {
   save(date, x, { st });
   if (st === 'done') S.setParkMeta(date, 'here', x.z);
 }
+// A fast pass (Premier Access) we bought: pin it at its return time. at '' takes it off again.
+export function bookItem(T, date, id, at, win) {
+  const x = readItems(T, date).find((i) => i.id === id);
+  if (!x) return;
+  save(date, x, at ? { at, win, booked: true, xp: true } : { at: '', win: '', booked: false, xp: false });
+}
 export { PARKS };
 export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm };
 

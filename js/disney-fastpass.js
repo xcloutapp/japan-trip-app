@@ -1,0 +1,51 @@
+// Fast pass plan (Disney Premier Access) for a Disney day: which passes to buy, in what order, and when.
+// Prices are per person, from the Tokyo Disney Resort site and guides (checked 19 Dec 2026).
+// Rules: buy in the Tokyo Disney Resort app once inside the park (one phone can buy for everyone whose
+// ticket is in its "My Plan"). The next pass unlocks 60 minutes after buying, or when the last pass's
+// return time starts, whichever comes first.
+import { toMin, clock } from './park.js';
+
+export const DPA = {
+  tds: { frozen: 2500, soaring: 2500, rapunzel: 2000, peterpan: 2000, toystory: 2000, journey: 2000, tower: 1500, raging: 1500, indy: 1500, believe: 2500 },
+  tdl: { beast: 2500, baymax: 1500, bigthunder: 1500, splash: 1500, pooh: 1500, monsters: 1000, haunted: 1000, xmasparade: 3500, harmony: 2500, electrical: 2500 }
+};
+// These sell out first, so they come first whatever the queues say.
+const FIRST = { frozen: 'Sells out first, so buy it as soon as we are through the gate.', beast: 'Sells out first, so buy it as soon as we are through the gate.' };
+const WEIGHT = { must: 3, want: 2, maybe: 1 };
+const HOW_MANY = 3;
+
+export const readFp = (meta) => { try { return JSON.parse(meta.fp || '{}') || {}; } catch { return {}; } };
+
+// items: the day's list (park.js readItems shape). Returns the passes to buy in order, plus the others we could buy.
+export function fastPlan(park, items, meta, opens) {
+  const prices = DPA[park] || {};
+  const fp = readFp(meta);
+  const peak = (x) => Math.max(...(x.usual || [0]));
+  const all = items.filter((x) => prices[x.cat || x.id] && x.k === 'ride').map((x) => {
+    const key = x.cat || x.id;
+    const got = fp[x.id];
+    return { x, key, price: prices[key], got, score: (FIRST[key] ? 10000 : 0) + peak(x) * (WEIGHT[x.p] || 1) };
+  });
+  const bought = all.filter((r) => r.got).sort((a, b) => toMin(a.got.b) - toMin(b.got.b));
+  const rest = all.filter((r) => !r.got && !r.x.st && r.x.p !== 'maybe').sort((a, b) => b.score - a.score);
+  const plan = [...bought, ...rest.slice(0, Math.max(0, HOW_MANY - bought.length))];
+  const others = all.filter((r) => !plan.includes(r) && !r.got && !r.x.st);
+  // When each one can be bought.
+  let last = null;
+  plan.forEach((r, i) => {
+    if (r.got) { r.buyAt = toMin(r.got.b); last = r; return; }
+    if (!last) r.buyAt = i === 0 ? opens : null;
+    else {
+      const b = last.got ? toMin(last.got.b) : last.buyAt;
+      const start = last.got ? toMin(last.got.a) : null;
+      r.buyAt = b == null ? null : Math.min(b + 60, start ?? Infinity);
+    }
+    last = r;
+    r.why = FIRST[r.key] || `Long queue: usually up to ${peak(r.x)} min. ${r.x.p === 'must' ? 'A must do.' : 'On our list.'}`;
+  });
+  const due = plan.find((r) => !r.got);
+  return { plan, others, due };
+}
+
+export const yen = (n) => '¥' + n.toLocaleString('en-AU');
+export const whenText = (r, opens) => (r.buyAt == null ? 'after the one before' : r.buyAt <= opens ? 'as soon as we are through the gate' : 'from ' + clock(r.buyAt));

@@ -1,10 +1,13 @@
-import { dayPlan, markItem, mapWaits, toMin } from './park.js';
+import { dayPlan, markItem, mapWaits, toMin, clock, bookItem } from './park.js';
+import { fastPlan, readFp, yen, whenText } from './disney-fastpass.js';
 import * as S from './shared.js';
 import { catalog } from './disney-catalog.js';
 import { paths, recommend } from './disney-paths.js';
 import { paint } from './disney-art.js';
 
 const priority = { must: 'Must Do', want: 'Really Like', maybe: 'If Time' };
+const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+const realNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 let state = {},
   cached;
 async function load(park) {
@@ -38,7 +41,7 @@ export async function mountExplorer(root, ctx, assets) {
   }
   const { net } = source;
   if (state.date !== date)
-    state = { date, scale: 1, tilt: false, tab: plan.items.length ? 'Our list' : 'All rides', level: 0 };
+    state = { date, scale: 1, tilt: false, tab: plan.items.length ? 'Our list' : 'All rides', level: 0, nope: {} };
   const s = state;
   const waitFor = mapWaits(date, plan.now, plan.preview);
   const list = [...plan.items];
@@ -96,7 +99,7 @@ export async function mountExplorer(root, ctx, assets) {
     `<button type="button" class="${cls}" data-act="${action}">${text}</button>`;
   root.innerHTML = `<div class="dx-world"><canvas></canvas><div class="dx-pins"></div></div>
  <div class="dx-top"><div class="dx-bar"><a aria-label="Back" href="#/disney/${date}">‹</a><div><strong>${esc(plan.P.name)}</strong><small></small></div>${button('gps', '◎', 'dx-locate')}</div>
- <div class="dx-tabs"></div><div class="dx-tools"></div></div>
+ <div class="dx-tabs"></div><div class="dx-alert"></div><div class="dx-tools"></div></div>
  <div class="dx-foot"><div class="dx-meta"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><a href="#/disney/${date}.classic">Classic map</a><a href="#/park/${date}">Day plan</a></div><section class="dx-sheet"></section></div>`;
   const $ = (q) => root.querySelector(q);
   const world = $('.dx-world'),
@@ -104,7 +107,12 @@ export async function mountExplorer(root, ctx, assets) {
     canvas = $('canvas'),
     c = canvas.getContext('2d');
   $('.dx-locate').ariaLabel = 'Find me';
-  let here,
+  const opens = toMin(plan.day.open) || 540;
+  const fast = fastPlan(park, plan.items, meta, opens);
+  let seq = [],
+    idea,
+    trail = [],
+    here,
     next,
     selected,
     shown,
@@ -138,6 +146,19 @@ export async function mountExplorer(root, ctx, assets) {
       source.tilt = s.tilt;
     }
     c.drawImage(source.image, ...screen([0, -200]), 1200 * s.scale, 1600 * sy());
+    for (const line of trail) {
+      c.beginPath();
+      line.forEach((p) => c.lineTo(...screen(p)));
+      c.lineJoin = c.lineCap = 'round';
+      c.lineWidth = 6;
+      c.strokeStyle = '#ffffffcc';
+      c.stroke();
+      c.setLineDash([1, 8]);
+      c.lineWidth = 3.5;
+      c.strokeStyle = '#102140';
+      c.stroke();
+      c.setLineDash([]);
+    }
     if (route) {
       c.beginPath();
       route.forEach((p) => c.lineTo(...screen(p)));
@@ -196,21 +217,28 @@ export async function mountExplorer(root, ctx, assets) {
     }
     const walk = (a, b) => (a ? Math.ceil(net.from(a.pos.index).dist[b.pos.index] / 65) : b.walk);
     const stop = toMin(plan.day.leave || plan.day.close) ?? 1320;
-    next = recommend(ordered, plan.now, stop, walk, !!meta.order);
+    // Next up is the day plan's next stop, so the map and the Day plan always agree.
+    const usable = (r) => r && !r.x.st && !r.closed && !r.blocked && !(r.until != null && r.until < plan.now);
+    const target = rows.find((r) => r.x.id === s.target && usable(r));
+    next = target || ordered.find((r) => usable(r) && !r.late) || ordered.find(usable) || null;
+    seq = next ? [next, ...ordered.filter((r) => r !== next && usable(r) && !r.late)] : [];
+    // The smart pick (walk + wait + how much we want it) only ever shows as a suggestion.
+    idea = null;
+    const smart = next && recommend(ordered, plan.now, stop, walk, false);
+    const cost = (r) => r.walk + (r.x.xp ? 10 : r.wait);
+    if (smart && smart !== next && !smart.pin && !(s.nope[smart.x.id] > Date.now())) {
+      if (next.pin && next.at - plan.now > cost(smart) + (smart.x.d || 10) + 15)
+        idea = { r: smart, why: `fits in before ${next.x.t} at ${clock(next.at)}. ${smart.walk} min walk, ${smart.x.xp ? 'fast pass' : '~' + smart.wait + ' min wait'}.` };
+      else if (smart.current && smart.usual != null && smart.wait <= smart.usual - 15)
+        idea = { r: smart, why: `only ${smart.wait} min right now (usually ${smart.usual}). ${smart.walk} min walk from here.` };
+      else if (cost(next) - cost(smart) >= 20)
+        idea = { r: smart, why: `${cost(next) - cost(smart)} min quicker than ${next.x.t} right now (walk + queue).` };
+    }
     selected = rows.find((r) => r.x.id === s.id);
-    const target = rows.find((r) => r.x.id === s.target && !r.x.st && !r.closed);
-    if (
-      target &&
-      next &&
-      !next.pin &&
-      !target.pin &&
-      !target.blocked &&
-      target.planned &&
-      !target.late &&
-      recommend([target, ...ordered.filter((r) => r.pin)], plan.now, stop, walk, true) === target
-    )
-      next = target;
     shown = selected || next;
+    // Dotted line along the paths for the stops after next.
+    trail = [];
+    for (let k = 0; k < Math.min(2, seq.length - 1); k++) trail.push(net.from(seq[k].pos.index).line(seq[k + 1].pos.index));
     if (!s.center) s.center = (fix || shown?.pos.point || gate.point).slice();
     route = shown && !shown.x.st && !shown.closed ? start.line(shown.pos.index) : null;
     if (fix && route && here.distance < 15) route.unshift(fix);
@@ -226,7 +254,7 @@ export async function mountExplorer(root, ctx, assets) {
     $('.dx-pins').innerHTML = visible
       .map(
         (r) =>
-          `<button type="button" data-row="${r.i}" data-act="pin" aria-label="${esc(r.x.t)} · ${r.label}" class="${r.x.st ? 'complete' : priority[r.x.p] ? r.x.p : ''} ${shown === r ? 'focus' : ''}">${r.label}${r.x.booked ? ' ⚑' : ''}</button>`,
+          `<button type="button" data-row="${r.i}" data-act="pin" aria-label="${esc(r.x.t)} · ${r.label}" class="${r.x.st ? 'complete' : priority[r.x.p] ? r.x.p : ''} ${shown === r ? 'focus' : ''}">${r.label}${r.x.booked ? ' ⚑' : ''}${seq.includes(r) ? `<i class="dx-n${r === next ? ' cur' : r.pin ? ' fp' : ''}">${seq.indexOf(r) + 1}</i>` : ''}</button>`,
       )
       .join('');
     const latest = Math.max(0, ...rows.filter((r) => r.current?.by === 'live feed').map((r) => r.current.at));
@@ -260,15 +288,83 @@ export async function mountExplorer(root, ctx, assets) {
     const isList = !selected && s.tab === 'Shortest waits';
     sheet.dataset.level = s.level;
     const handle = button('level', s.level === 2 ? '⌄' : '⌃', 'dx-handle');
+    const whole = !selected && !isList && s.level === 2;
     sheet.innerHTML =
       handle +
       (selected ? button('close', '×', 'dx-close') : '') +
-      (isList || !shown ? `<h2>${isList ? 'Shortest waits' : 'Nearby attractions'}</h2>` : card(shown)) +
-      (s.level || !shown || isList
+      (whole ? wholeDay() : isList || !shown ? `<h2>${isList ? 'Shortest waits' : 'Nearby attractions'}</h2>` : selected ? card(shown) : upNext(shown)) +
+      (whole ? '' : s.level || !shown || isList
         ? `<div class="dx-list"><small>Walk · Wait in minutes · ~ estimate · ? unknown</small>${rowList || (isList ? 'No fresh waits. Try All rides.' : 'No more rides here. Try All rides.')}</div>`
         : '');
     $('.dx-handle').ariaLabel = 'Change panel size';
+    $('.dx-alert').innerHTML = alert();
     draw();
+  }
+  // A booked time (fast pass or show) coming up: when to leave.
+  function alert() {
+    const r = seq.find((a) => a.pin && a.at != null);
+    if (!r || selected) return '';
+    const leave = r.at - r.walk - (r.x.k === 'show' ? 15 : 5);
+    if (leave - plan.now > 45) return '';
+    return `<button type="button" data-act="pin" data-row="${r.i}">⏰ <b>${esc(r.x.t)}</b> at ${clock(r.at)}<small>${leave <= plan.now ? 'Head there now' : 'Leave by ' + clock(leave)} · ${r.walk} min walk${r !== next && seq[0] && !seq[0].pin ? `. ${esc(seq[0].x.t)} fits before it.` : ''}</small></button>`;
+  }
+  const waitText = (r) =>
+    r.x.xp ? 'fast pass queue ~10' : r.x.k === 'show' ? 'be there 15 min early' : r.current && r.current.m < 900 ? r.current.m + ' min wait' : r.usual != null ? '~' + r.usual + ' min wait' : 'wait unknown';
+  // The fast pass that can be bought now (or first thing).
+  function fpStrip() {
+    const d = fast.due;
+    if (!d || d.buyAt == null || d.buyAt > plan.now + 10) return '';
+    return `<div class="dx-fp"><span>🎟 Buy <b>${esc(d.x.t.replace(/^(Anna and Elsa's |Enchanted Tale of )/, ''))}</b> fast pass ${d.buyAt <= opens ? 'at the gate' : 'now'}</span>${button('fpbuy', 'I bought it', 'fpb')}</div>`.replace('data-act="fpbuy"', `data-act="fpbuy" data-id="${esc(d.x.id)}"`);
+  }
+  function upNext(r) {
+    const { x } = r;
+    const start = Math.max(plan.now + r.walk, r.at ?? 0);
+    const end = start + (x.xp ? 10 : x.k === 'show' ? 15 : r.wait) + (x.d || 10);
+    const just = s.justDone && Date.now() - s.justDone.at < 180000 ? s.justDone : null;
+    return `${just ? `<div class="dx-just"><span>✓ ${esc(just.t)} done</span>${button('undojust', 'Undo')}</div>` : ''}${fpForm() || fpStrip()}
+ <div class="dx-up"><b class="dx-big">${seq.indexOf(r) + 1}</b><div><div class="dx-kicker">★ Next up · ${seq.indexOf(r) + 1} of ${seq.length} · <span class="${priority[x.p] ? x.p : ''}">${priority[x.p] || 'Unrated'}</span></div><h2>${esc(x.t)}</h2></div></div>
+ <div class="dx-facts"><span>🚶 ${r.walk} min walk</span><span>⏱ ${waitText(r)}</span>${x.at ? `<span class="tk">${x.booked ? '🎟 fast pass ' : '⏰ at '}${esc(clock(toMin(x.at)))}${x.win ? '–' + esc(clock(toMin(x.win))) : ''}</span>` : ''}<span>✓ done by ~${clock(end)}</span></div>
+ <div class="dx-actions">${button('go', 'Show the way', 'primary')}${button('done', '✓ Done')}</div>
+ ${ideaCard()}
+ <div class="dx-then"><small>Then</small><div>${seq.slice(1, 4).map((a) => `<button type="button" data-act="pin" data-row="${a.i}"><b class="${a.pin ? 'fp' : ''}">${seq.indexOf(a) + 1}</b>${esc(a.x.t)}${a.at != null ? ' · ' + clock(a.at) : ''}</button>`).join('')}${button('whole', '📋 Whole day', 'dx-wholechip')}</div></div>`;
+  }
+  function ideaCard() {
+    if (!idea) return '';
+    return `<div class="dx-idea"><p>💡 <b>Better idea:</b> ${esc(idea.r.x.t)} is ${esc(idea.why)}</p><div>${button('swap', 'Swap it in', 'y')}${button('nope', 'Keep our plan')}</div></div>`.replace(/data-act="(swap|nope)"/g, `data-act="$1" data-row="${idea.r.i}"`);
+  }
+  function fpSection() {
+    if (!fast.plan.length) return '';
+    const people = (T.travellers || []).length || 1;
+    const total = fast.plan.reduce((a, r) => a + r.price, 0) * people;
+    return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small>Buy in the Tokyo Disney Resort app once we're inside (one phone can buy for everyone whose ticket is in its My Plan). The next one unlocks 60 min after buying, or when the last one's time starts.</small>
+ ${fast.plan.map((r, i) => `<div class="dx-fpc${r.got ? ' got' : ''}"><b class="dx-fpn">${r.got ? '✓' : i + 1}</b><div><p><b>${esc(r.x.t)}</b> <span>${yen(r.price)} each</span></p>${r.got ? `<small>Got it: ${esc(clock(toMin(r.got.a)))}${r.x.win ? ' – ' + esc(clock(toMin(r.x.win))) : ''}. Bought ${esc(clock(toMin(r.got.b)))}.</small>${button('fpundo', 'Change')}` : `<small>${esc(r.why)}</small><small class="when">Buy ${esc(whenText(r, opens))}</small>${button('fpbuy', 'I bought it', 'fpb')}`}</div></div>`.replace(/data-act="(fpbuy|fpundo)"/, `data-act="$1" data-id="${esc(r.x.id)}"`)).join('')}
+ <small>${fast.plan.length} passes × ${people} people ≈ <b>${yen(total)}</b>.${fast.others.length ? ' Also possible: ' + fast.others.map((r) => esc(r.x.t.replace(/ \(.*\)/, '')) + ' ' + yen(r.price)).join(', ') + '.' : ''}</small></div>`;
+  }
+  function fpForm() {
+    const r = fast.plan.find((a) => a.x.id === s.fpForm) || fast.others.find((a) => a.x.id === s.fpForm);
+    if (!r) return '';
+    const at = r.got ? toMin(r.got.a) : Math.max(plan.now + 30, Math.ceil(realNow() / 5) * 5 + 30);
+    return `<div class="dx-fpform"><p>🎟 <b>${esc(r.x.t)}</b>: what time did the app give us?</p><label>From <input type="time" name="fpa" value="${hm(at)}"></label><label>Until <input type="time" name="fpw" value="${hm(r.x.win && r.got ? toMin(r.x.win) : at + 60)}"></label><div>${button('fpsave', 'Save', 'y')}${button('fpcancel', 'Cancel')}${r.got ? button('fpdel', 'Not bought') : ''}</div></div>`;
+  }
+  function wholeDay() {
+    const doneRows = rows.filter((r) => r.planned && r.x.st);
+    const total = doneRows.length + seq.length;
+    const later = ordered.filter((r) => r && !r.x.st && !seq.includes(r));
+    const slot = (r) => plan.rows.find((a) => a.x.id === r.x.id);
+    const fpTag = (r) => {
+      if (r.x.booked && r.at != null) return `<em>🎟 ${clock(r.at)}${r.x.win ? '–' + esc(clock(toMin(r.x.win))) : ''}</em>`;
+      const f = fast.plan.find((a) => a.x.id === r.x.id && !a.got);
+      return f ? `<em>🎟 buy ${f.buyAt != null && f.buyAt > opens ? clock(f.buyAt) : 'first'}</em>` : '';
+    };
+    const row = (r, n, cls = '') =>
+      `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' || cls === 'late' ? '' : slot(r) ? clock(r === next ? Math.max(plan.now + r.walk, r.at ?? 0) : slot(r).start) : ''}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
+    return `${fpForm()}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
+ ${fpSection()}
+ ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
+ <div class="dx-nowline">${plan.preview ? 'Plan starts ' + clock(plan.now) : 'Now ' + clock(plan.now)}</div>
+ ${seq.map((r, i) => row(r, i + 1, r === next ? 'next' : '') + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>'}
+ ${later.length ? `<div class="dx-sec">Won't fit today (tap to look)</div>${later.map((r) => row(r, '–', 'late')).join('')}` : ''}
+ ${button('level0', 'Back to the map', 'dx-wholebtn')}`;
   }
   function card(r) {
     const { x, key, info, current } = r;
@@ -341,6 +437,50 @@ export async function mountExplorer(root, ctx, assets) {
       s.center = r.pos.point.slice();
       s.level = 2;
       sheet.scrollTop = 0;
+    } else if (a === 'whole' || a === 'level0') {
+      s.level = a === 'whole' ? 2 : 0;
+      s.id = null;
+      sheet.scrollTop = 0;
+    } else if (a === 'nope') {
+      s.nope[rows[+el.dataset.row].x.id] = Date.now() + 20 * 60000;
+    } else if (a === 'swap') {
+      const r = rows[+el.dataset.row];
+      s.target = r.x.id;
+      const ids = ordered.filter((o) => !o.pin && o !== r).map((o) => o.x.id);
+      S.setParkMeta(date, 'order', JSON.stringify([r.x.id, ...ids]));
+      s.id = null;
+      s.level = 0;
+      ctx.render();
+      return;
+    } else if (a === 'undojust') {
+      markItem(T, date, s.justDone.id, '');
+      s.justDone = null;
+      ctx.render();
+      return;
+    } else if (a === 'fpbuy' || a === 'fpundo') {
+      s.fpForm = el.dataset.id;
+    } else if (a === 'fpdel') {
+      const fp = readFp(S.park(date).m || {});
+      delete fp[s.fpForm];
+      bookItem(T, date, s.fpForm, '');
+      S.setParkMeta(date, 'fp', JSON.stringify(fp));
+      s.fpForm = null;
+      ctx.render();
+      return;
+    } else if (a === 'fpcancel') {
+      s.fpForm = null;
+    } else if (a === 'fpsave') {
+      const from = root.querySelector('[name=fpa]').value,
+        until = root.querySelector('[name=fpw]').value;
+      if (!/^\d\d:\d\d$/.test(from)) return;
+      const fp = readFp(S.park(date).m || {});
+      const id = s.fpForm;
+      bookItem(T, date, id, from, /^\d\d:\d\d$/.test(until) ? until : '');
+      fp[id] = { b: fp[id]?.b || hm(realNow()), a: from };
+      S.setParkMeta(date, 'fp', JSON.stringify(fp));
+      s.fpForm = null;
+      ctx.render();
+      return;
     } else if (a === 'close') {
       s.id = null;
       s.level = 0;
@@ -385,6 +525,7 @@ export async function mountExplorer(root, ctx, assets) {
         );
       } else {
         if (planned) markItem(T, date, x.id, a === 'undo' ? '' : a);
+        if (a === 'done' && planned) s.justDone = { id: x.id, t: x.t, at: Date.now() };
         else if (a === 'done') S.setParkMeta(date, 'here', x.z);
         s.last = a === 'done' ? x.id : null;
         s.target = null;
@@ -451,7 +592,7 @@ export async function mountExplorer(root, ctx, assets) {
   };
   update();
   const refresh = setInterval(() => {
-    if (root.isConnected && !document.hidden) ctx.render();
+    if (root.isConnected && !document.hidden && !s.fpForm) ctx.render();
   }, 60000);
   const resize = new ResizeObserver(draw);
   resize.observe(root);

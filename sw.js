@@ -1,6 +1,6 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612190532';
+const VERSION = '202612190617';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
@@ -173,6 +173,7 @@ const FILES = [
   "js/disney-art.js",
   "js/disney-catalog.js",
   "js/disney-explorer.js",
+  "js/disney-fastpass.js",
   "js/disney-paths.js",
   "js/disney.js",
   "js/icons.js",

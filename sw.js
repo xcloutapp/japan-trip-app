@@ -1,11 +1,14 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612190926';
+const VERSION = '202612192240';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
   "css/app.css",
   "css/disney-map.css",
+  "data/files/cm-qr-b8b7ae10.enc",
+  "data/files/cm-v1-1407747e.enc",
+  "data/files/cm-v2-fc2841a0.enc",
   "data/files/in-5b19e56b.enc",
   "data/files/in-c6f59388.enc",
   "data/files/jasumo-journeys.enc",

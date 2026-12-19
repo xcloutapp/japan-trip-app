@@ -343,21 +343,30 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
     rows.push({ x: f, start: s, wait, end: s + wait + f.d, walk: w, pin: true, leaveBy: lastIn(f) - w - (f.k === 'show' ? 15 : 5), missed: s > lastIn(f) });
     placed.add(f.id); t = s + wait + f.d; at = f.z;
   };
-  for (const x of flex) {
+  const fitEnd = (x) => {
+    const w = walk(P, at, x.z);
+    const wait = waitFor(x, waits, t + w, now, factor);
+    const start = Math.max(t + w, toMin(x.from) ?? 0, toMin(x.at) ?? 0);
+    return { w, wait, start, end: start + wait + x.d };
+  };
+  const fitsBefore = (x, c, f) => !f || c.end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) <= lastIn(f);
+  const queue = [...flex];
+  while (queue.length) {
+    let x = queue[0];
     if (x.after && pins.some((f) => f.id === x.after && !placed.has(f.id))) { while (!placed.has(x.after)) placePin(nextPin()); }
-    let w; let wait; let start; let end;
-    const calc = () => {
-      w = walk(P, at, x.z);
-      wait = waitFor(x, waits, t + w, now, factor);
-      start = Math.max(t + w, toMin(x.from) ?? 0, toMin(x.at) ?? 0);
-      end = start + wait + x.d;
-    };
-    calc();
-    let f = nextPin();
-    while (f && end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) > lastIn(f)) { placePin(f); calc(); f = nextPin(); }
-    const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && start - now < 30;
-    rows.push({ x, start, wait, end, walk: w, typed });
-    t = end; at = x.z;
+    let c = fitEnd(x);
+    const f = nextPin();
+    if (!fitsBefore(x, c, f)) {
+      // Our next pick won't fit before the booked time: fill the gap with a later one that does,
+      // rather than standing around until the booking.
+      const y = queue.find((q) => q !== x && !q.after && fitsBefore(q, fitEnd(q), f));
+      if (!y) { placePin(f); continue; }
+      x = y; c = fitEnd(y);
+    }
+    queue.splice(queue.indexOf(x), 1);
+    const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && c.start - now < 30;
+    rows.push({ x, start: c.start, wait: c.wait, end: c.end, walk: c.w, typed });
+    t = c.end; at = x.z;
   }
   while (nextPin()) placePin(nextPin());
   const stop = toMin(day.leave || day.close) || 1320;

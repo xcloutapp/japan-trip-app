@@ -226,7 +226,8 @@ export function disneyScreen(ctx, arg = '') {
   if (v === 'look') return pickScreen(ctx, date, day); // old link
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
-  if (v === 'map') return mapScreen(ctx, date, day);
+  if (v === 'classic') return mapScreen(ctx, date, day);
+  if (v === 'map') return `<main class="dx" data-date="${date}"><a href="#/disney/${date}.classic">Loading park… Open classic map</a></main>`;
   return homeScreen(ctx, date, day, phase, top);
 }
 
@@ -408,6 +409,15 @@ export function autoUse(T, today) {
 /* ---------- taps ---------- */
 export function wireDisney(app, ctx) {
   mountMap(app, ctx);
+  const root = app.querySelector('.dx');
+  if (root) {
+    const date = root.dataset.date;
+    import('./disney-explorer.js').then(({ mountExplorer }) =>
+      mountExplorer(root, ctx, { things: things(ctx.T, date), picks: picksOf(date), pics: PICS, spot, choices: CHOICES })
+    ).catch(() => {
+      root.innerHTML = `<a href="#/disney/${date}.classic">Open classic map</a>`;
+    });
+  }
   if (app.dataset.ddWired) return;
   app.dataset.ddWired = '1';
   // Swipe through rides on Pick: the card follows the finger, then flies off to the next one.
@@ -646,7 +656,7 @@ function mapScreen(ctx, date, day) {
   return `<div class="dd ddm">
     <div class="dd-top">${backBtn(`#/disney/${date}`, 'Back to Disney Day')}<h1 class="dd-title grow">${esc(PARKS[park].name)}</h1>
       <button type="button" class="dd-round" data-dd-zoom="-1" aria-label="Zoom out"${z <= ZOOMS[0] ? ' disabled' : ''}>−</button><button type="button" class="dd-round" data-dd-zoom="1" aria-label="Zoom in"${z >= ZOOMS[ZOOMS.length - 1] ? ' disabled' : ''}>+</button></div>
-    <div class="ddm-wrap">
+    <a class="dd-link" href="#/disney/${date}.map">Open illustrated map</a><div class="ddm-wrap">
       <div class="ddm-scroll" id="ddmap" data-park="${park}" data-x0="${x0}" data-y0="${y0}" data-z="${z}">
         <div class="ddm-board" style="width:${W}px;height:${H}px">${tiles}${gate}${pins}<span class="ddm-me" id="ddme" hidden></span></div>
       </div>

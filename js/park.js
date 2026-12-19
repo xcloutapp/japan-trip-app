@@ -151,7 +151,7 @@ const XP_WAIT = 10; // Express / Premier Access queue
 let FAST = 'Express'; // what this park calls its paid short queue
 
 /* ---------- time helpers (minutes after midnight) ---------- */
-const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+export const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
 export const clock = (m) => { m = Math.round(m); const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; };
 const period = (m) => (m < 660 ? 0 : m < 840 ? 1 : m < 1020 ? 2 : 3);
@@ -785,3 +785,20 @@ export function markItem(T, date, id, st) {
 }
 export { PARKS };
 export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm };
+
+// A read-only snapshot for map pins. Keep preview waits out of future day plans.
+export function mapWaits(date, now, preview) {
+  const typed = readWaits(date);
+  return (x) => {
+    const id = x.cat || x.id;
+    const entries = [typed[x.id], typed[id], NOW[date]?.[id]]
+      .filter(w => w && Date.now() - w.at < (w.by === 'live feed' ? 20 : FRESH) * 60000)
+      .sort((a,b) => b.at - a.at);
+    const current = entries[0];
+    const usual = x.usual?.[period(now)] ?? (x.k === 'ride' ? undefined : 0);
+    const active = preview ? undefined : current;
+    return { current, usual, wait: active?.m ?? usual ?? 30, closed: active?.m >= 900,
+      at: toMin(x.at), until: toMin(x.at) === null ? null : lastIn(x),
+      from: toMin(x.from), to: toMin(x.to), pin: isPinned(x) || !!(x.booked && x.at) };
+  };
+}

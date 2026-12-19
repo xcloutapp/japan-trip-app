@@ -1,10 +1,11 @@
 // Keeps the whole app on the phone so it works with no signal.
 // tools/release.mjs refreshes VERSION and FILES before each release.
-const VERSION = '202612190355';
+const VERSION = '202612190526';
 const CACHE = `japan-${VERSION}`;
 const FILES = [
   "./",
   "css/app.css",
+  "css/disney-map.css",
   "data/files/in-5b19e56b.enc",
   "data/files/in-c6f59388.enc",
   "data/files/jasumo-journeys.enc",
@@ -73,6 +74,8 @@ const FILES = [
   "data/files/vj-ce4d8c3e4f57.enc",
   "data/files/vj-f4a60c3a3553.enc",
   "data/files/vj-fc5954b81300.enc",
+  "data/tdl.json",
+  "data/tds.json",
   "data/trip.enc.json",
   "fonts/inter.woff2",
   "fonts/nunito.woff2",
@@ -89,6 +92,8 @@ const FILES = [
   "img/japan-map.json",
   "img/map-asia.json",
   "img/map-nsw.json",
+  "img/park-forest.jpg",
+  "img/park-landmarks.png",
   "img/places/hz-boatmen.jpg",
   "img/places/hz-train.jpg",
   "img/places/p-disneyland.jpg",
@@ -164,6 +169,10 @@ const FILES = [
   "js/budget.js",
   "js/cloud.js",
   "js/days.js",
+  "js/disney-art.js",
+  "js/disney-catalog.js",
+  "js/disney-explorer.js",
+  "js/disney-paths.js",
   "js/disney.js",
   "js/icons.js",
   "js/ideas.js",

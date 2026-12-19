@@ -177,7 +177,7 @@ function ranked(T, date) {
     return { ...x, said, pts, musts, won: tie.win === x.id ? 1 : 0 };
   });
   rows.sort((a, b) => b.pts - a.pts || b.musts - a.musts || b.won - a.won || a.name.localeCompare(b.name));
-  // Fit: 9am to 9pm, less about 1.5 hours for meals. Rides cost the usual midday queue plus the ride and a walk;
+  // Fit: 9am to 9pm, less about 1.5 hours for meals. Rides cost the day's average queue (real December levels) plus the ride and a walk;
   // the first two rides use Premier Access (short queue). Shows cost their length plus getting a spot.
   let left = 12 * 60 - 90;
   let dpa = 2;
@@ -185,7 +185,7 @@ function ranked(T, date) {
   for (const r of rows) {
     if (!r.pts) break;
     let cost;
-    if (r.kind === 'ride' && dpa) { cost = 10 + r.d + 8; dpa -= 1; } else if (r.kind === 'ride') cost = r.usual[1] + r.d + 8;
+    if (r.kind === 'ride' && dpa) { cost = 10 + r.d + 8; dpa -= 1; } else if (r.kind === 'ride') cost = Math.round(r.usual.reduce((a, b) => a + b, 0) / 4) + r.d + 8; // the planner dodges the worst times
     else if (r.kind === 'show') cost = r.d + 20;
     else cost = r.usual[1] + r.d + 5;
     if (cost > left) break;

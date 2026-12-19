@@ -12,6 +12,7 @@ import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, ad
 import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
 import { parkScreen, parkCard, wirePark, parkBusy } from './park.js';
 import { disneyScreen, wireDisney, disneyTile, autoUse } from './disney.js';
+import { liveFor, liveRedraw } from './live.js';
 
 const app = document.getElementById('app');
 let T = null; // the trip, once unlocked
@@ -2054,6 +2055,7 @@ function render() {
     disney: () => disneyScreen(disneyCtx(), arg), place: () => placeScreen(ideasCtx(), arg), ideas: () => ideasScreen(ideasCtx(), arg), park: () => parkScreen(parkCtx(), arg),
     taxis: taxisScreen, journey: () => journey(arg), hotel: () => hotelPage(arg), send: () => sendPage(arg), bagday: () => bagDay(arg), ticket: () => ticketPage(arg), addticket: () => addScreen(arg), morning: () => morning(arg), step: () => stepPage(arg), story: () => storyPage(arg)
   };
+  if (name === 'park' || name === 'disney') { liveFor(T, (arg || '').split('.')[0] || today(), today()); liveRedraw(redraw); }
   const view = (screens[name] || notFound)();
   const current = TABS.find((t) => t.match.includes(name));
   const [backTo, backLabel] = backFor(name, arg);

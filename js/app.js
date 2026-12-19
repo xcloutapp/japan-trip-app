@@ -11,7 +11,7 @@ import { budgetScreen, wireBudget } from './budget.js';
 import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, addScreen, hydrateTix } from './addtix.js';
 import { placeScreen, ideasScreen, dayIdeas, initIdeas, hydrateIdeas } from './ideas.js';
 import { parkScreen, parkCard, wirePark, parkBusy } from './park.js';
-import { disneyScreen, wireDisney, disneyTile, autoUse } from './disney.js';
+import { disneyScreen, wireDisney, disneyTile, autoUse, disneyDays } from './disney.js';
 import { liveFor, liveRedraw } from './live.js';
 
 const app = document.getElementById('app');
@@ -341,7 +341,7 @@ function home() {
     })()}
     ${k && k.date !== t ? `<a class="tix" href="#/ticket/${k.id}">${I.qr(44)}<span class="grow"><b>${esc(k.title)}${k.date === t ? '' : ' · tomorrow'}</b><small>Car ${esc(seat.car)}, seat ${esc(seat.seat)}</small></span><span class="tix-btn">Show ticket</span></a>` : ''}
     ${disneyTile({ T, esc, today })}
-    ${during ? parkCard({ T, I, esc }, t) : ''}
+    ${during ? parkEntry(t) : ''}
     ${during ? todayTix(t) : ''}
     ${during ? `<div class="today-steps">${dayStory(t, { now: true })}</div><p class="small-print"><a href="#/days/${t}">See today on the Days tab ${I.chevron(12)}</a></p>` : ''}
     ${!during && (items.length || allDay.length) ? `<div class="section"><p class="h2">Today</p><div class="list">${items.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">${showClock(x.mins).replace(/(am|pm)$/, '<i>$1</i>')}</span><span class="grow"><b>${esc(x.title)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${/journey/.test(x.href) && isGrownUp() && status(T.journeys.find((j) => x.href.endsWith(j.id))) === 'book' ? '<span class="flag red">To book</span>' : ''}${I.chevron(16)}</a>`).join('')}${allDay.map((x) => `<a class="lrow" href="${x.href}"><span class="lt">Today</span><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span>${I.chevron(16)}</a>`).join('')}</div></div>` : ''}
@@ -2013,7 +2013,10 @@ const BACK = {
 };
 
 const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
-const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, dayStory, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: (d) => parkCard({ T, I, esc }, d) });
+// Disney days already have the Disney Day card, which opens the day plan inside it, so the
+// separate "Park day planner" card only shows on other park days (Universal).
+const parkEntry = (d) => (disneyDays(T).includes(d) ? '' : parkCard({ T, I, esc }, d));
+const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, dayStory, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: parkEntry });
 const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp });
 const parkCtx = () => ({ get T() { return T; }, esc, fmt, today, render });
 const tixCtx = () => ({ get T() { return T; }, S, esc, fmt, parse, iso, today, header, render, isGrownUp, shrink, sealBlob, openSealed, zoom, addSaveButton, flash, andList });

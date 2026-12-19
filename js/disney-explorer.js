@@ -16,7 +16,10 @@ async function load(park) {
   art.src = 'img/park-landmarks.png';
   const forest = new Image();
   forest.src = 'img/park-forest.jpg';
-  await Promise.allSettled([art.decode(), forest.decode()]);
+  const surfaces = new Image();
+  surfaces.src = 'img/park-surfaces.jpg';
+  await Promise.allSettled([art.decode(), forest.decode(), surfaces.decode()]);
+  data.surfaces = surfaces;
   data.forest = forest;
   data.art = art;
   data.park = park;

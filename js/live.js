@@ -1,6 +1,7 @@
 // Live wait times for the Tokyo Disney parks, from the free ThemeParks.wiki feed (it lets phones read it directly).
-// Only on the park day itself: fetched when the day planner or Disney Day is open, then every 5 minutes while
-// the app is in front. Results feed the planner as waits "by live feed"; anything typed in later still wins.
+// Fetched when the day planner or Disney Day is open, then every 5 minutes while the app is in front.
+// Every ride then shows its "current wait". Only on the park day itself do they also steer the plan
+// (as waits "by live feed"; anything typed in later still wins).
 import { setLive } from './park.js';
 
 const PARK = { tds: '67b290d5-3478-4f23-b601-2f8fb71ba803', tdl: '3cc919f1-d16d-43e0-8c3f-1dd269bd1a42' };
@@ -48,27 +49,29 @@ export function parseLive(park, data, now = Date.now()) {
 async function pull(force) {
   if (!on || busy) return;
   const old = load(on.park);
-  if (!force && old && Date.now() - old.at < EVERY - 10000) { setLive(on.date, old.waits); return; }
+  if (!force && old && Date.now() - old.at < EVERY - 10000) { setLive(on.date, old.waits, on.onDay); return; }
   busy = true;
   try {
     const res = await fetch(`https://api.themeparks.wiki/v1/entity/${PARK[on.park]}/live`, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
     const waits = parseLive(on.park, await res.json());
     localStorage.setItem(key(on.park), JSON.stringify({ at: Date.now(), waits }));
-    setLive(on.date, waits);
+    setLive(on.date, waits, on.onDay);
     if (on.redraw) on.redraw();
   } catch { /* no signal: keep the last ones, they age out by themselves */ }
   busy = false;
 }
 
-// Call on each draw of the planner or Disney Day. Only runs on the park day itself.
+// Call on each draw of the planner or Disney Day, with the date it shows (or none for the next park day).
 export function liveFor(T, date, today) {
-  const day = (T.parks || {})[date];
-  if (!day || !PARK[day.park] || date !== today) { stop(); return; }
+  const parks = T.parks || {};
+  if (!parks[date]) date = Object.keys(parks).sort().find((d) => d >= today);
+  const day = parks[date];
+  if (!day || !PARK[day.park] || date < today) { stop(); return; }
   if (!on || on.date !== date) {
-    on = { park: day.park, date };
+    on = { park: day.park, date, onDay: date === today };
     const old = load(day.park);
-    if (old) setLive(date, old.waits);
+    if (old) setLive(date, old.waits, on.onDay);
     pull();
   }
   if (!timer) {

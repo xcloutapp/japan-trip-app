@@ -23,6 +23,24 @@ const MOTION = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduc
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dnum = (iso) => Number(iso.slice(8));
 const wday = (iso) => WD[new Date(`${iso}T12:00:00`).getDay()];
+// Past days are tucked away so the app shows today and what is coming. One tap shows them again
+// (on every screen) until the app is next opened.
+export const past = { show: false };
+export function shownDays(all, t, keep) {
+  if (past.show) return all;
+  const left = all.filter((d) => d >= t || d === keep);
+  return left.length ? left : all;
+}
+const pastTotal = (all, t) => all.filter((d) => d < t).length;
+// The first tile in a row of days: "Show 9 past days", or "Hide past days" once they are showing.
+export function pastButton(all, t, cls = 'day-tile') {
+  const n = pastTotal(all, t);
+  if (!n || pastTotal(all, t) === all.length) return '';
+  return past.show
+    ? `<button type="button" class="${cls} past-btn" data-act="show-past" aria-pressed="true"><span class="wd">Hide</span><b>‹</b><span class="pl">Past</span></button>`
+    : `<button type="button" class="${cls} past-btn" data-act="show-past" aria-pressed="false"><span class="wd">Past</span><b>${n}</b><span class="pl">Show</span></button>`;
+}
+
 const CITY = { osaka: 'Osaka', kyoto: 'Kyoto', hiroshima: 'Hiroshima', fuji: 'Mt Fuji', shinjuku: 'Shinjuku', tokyobay: 'Tokyo Bay', sydney: 'Home' };
 
 // Everything we know about one day, worked out from the trip details.
@@ -73,7 +91,7 @@ export function daysScreen(ctx, arg) {
   const info = dayInfo(T, date, hotelFor);
   const n = all.indexOf(date) + 1;
   const kindOf = (d) => { const j = T.journeys.find((x) => x.date === d); return j ? j.kind : 'walk'; };
-  const tiles = all.map((d) => {
+  const tiles = pastButton(all, t) + shownDays(all, t, date).map((d) => {
     const i = dayInfo(T, d, hotelFor);
     const cnt = S.plans(d).length;
     return `<a class="day-tile${d === date ? ' on' : ''}${d === t ? ' today' : ''}" href="#/days/${d}" aria-current="${d === date ? 'date' : 'false'}">
@@ -107,8 +125,7 @@ export function daysScreen(ctx, arg) {
     ${ctx.disneyTile ? ctx.disneyTile(date) : ''}
     ${ctx.parkCard ? ctx.parkCard(date) : ''}
     ${dayStory(date)}
-    ${ctx.ideasBlock ? ctx.ideasBlock(date) : ''}
-    ${plansBlock(ctx, date)}
+    ${plansBlock(ctx, date, ctx.ideasBlock ? ctx.ideasBlock(date) : '')}
     <div class="section">
       ${closeUps}
       <div class="dmap-key"><span><i class="here-dot"></i>Where we are</span><span><i class="k-thick"></i>With suitcases</span><span><i class="k-dash"></i>Backpacks only</span></div>
@@ -125,7 +142,8 @@ export function daysScreen(ctx, arg) {
   </div>`;
 }
 
-function plansBlock({ esc, I }, date) {
+// Plans and saved ideas for a day in one place, with one way to add an idea.
+function plansBlock({ esc, I }, date, ideas = '') {
   const me = S.me();
   const list = S.plans(date);
   const rows = list.map((p) => {
@@ -143,7 +161,7 @@ function plansBlock({ esc, I }, date) {
     </div>`;
   }).join('');
   const form = me
-    ? `<details class="plan-add"><summary class="btn ink">Add an idea for this day</summary><form id="planform" class="card pad plan-form" data-date="${date}">
+    ? `<details class="plan-add"><summary class="btn ink">+ Add an idea for this day</summary><form id="planform" class="card pad plan-form" data-date="${date}">
         <label>What's the idea?<input class="text-input" name="what" required maxlength="120" placeholder="e.g. Ramen at Ichiran, Dotonbori" autocomplete="off"></label>
         <div class="plan-row">
           <label>When (if known)<input class="text-input" name="time" maxlength="20" placeholder="e.g. 6:30pm" autocomplete="off"></label>
@@ -155,7 +173,8 @@ function plansBlock({ esc, I }, date) {
   return `<div class="section">
     <p class="section-title">Our plans for this day</p>
     <p class="sub" style="margin:-4px 0 10px">Anyone can add an idea. It shows on everyone's phone. Tap "I'm in" to join.</p>
-    <div class="stack">${rows || '<p class="empty">No plans yet. Add the first one.</p>'}${form}</div>
+    <div class="stack">${rows || (ideas.includes('class="card idea"') ? '' : '<p class="empty">No plans yet. Add the first one.</p>')}${ideas}${form}</div>
+    <a class="small-link" href="#/ideas/${date}">Look things up on the web ${I.chevron(14)}</a>
   </div>`;
 }
 
@@ -168,7 +187,7 @@ export function plansScreen(ctx, arg) {
   return `<div class="screen">
     ${header('Plans', 'Ideas for each day. Everyone sees them.', 'var(--ink)')}
     ${familyStrip('plans')}
-    <div class="night-row">${all.map((d) => `<a href="#/plans/${d}" class="night${d === date ? ' on' : ''}">${wday(d)}<b>${dnum(d)}</b>${S.plans(d).length ? `<i class="plan-dot">${S.plans(d).length}</i>` : ''}</a>`).join('')}</div>
+    <div class="night-row">${pastButton(all, t, 'night')}${shownDays(all, t, date).map((d) => `<a href="#/plans/${d}" class="night${d === date ? ' on' : ''}">${wday(d)}<b>${dnum(d)}</b>${S.plans(d).length ? `<i class="plan-dot">${S.plans(d).length}</i>` : ''}</a>`).join('')}</div>
     ${plansBlock(ctx, date).replace('Our plans for this day', esc(`Plans for ${wday(date)} ${dnum(date)} Dec`))}
     <div class="end-space"></div>
   </div>`;

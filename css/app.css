@@ -1333,3 +1333,11 @@ html.dd-mode, html.dd-mode body, html.dd-mode #app { background: #DDEBFF; paddin
 .whole-trip a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); font-size: 12px; font-weight: 700; color: var(--ink); text-align: center; min-height: 64px; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .st-fold > summary > svg { transition: none; } }
 .staff-note .staff-jp { font-size: 21px; line-height: 1.55; font-weight: 700; color: var(--ink); margin: 0 0 12px; }
+/* Past days: one tile at the start of a row of days that shows or hides them */
+.day-tile.past-btn { background: #EEF2F8; border: 2px dashed #C9D3E6; cursor: pointer; font: inherit; }
+.day-tile.past-btn b { color: var(--muted); }
+.night.past-btn { border-style: dashed; background: #EEF2F8; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; color: var(--muted); }
+.night.past-btn b { display: block; }
+.used-tix > summary { list-style: none; cursor: pointer; }
+.used-tix > summary::-webkit-details-marker { display: none; }
+.used-tix .card { opacity: .75; }

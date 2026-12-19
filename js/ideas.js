@@ -6,6 +6,7 @@
 import * as S from './shared.js';
 import { sealBlob, openSealed } from './lock.js';
 import { shrink } from './store.js';
+import { past, shownDays, pastButton } from './days.js';
 
 export const TAGS = [['must', '⭐ Must do'], ['food', '🍜 Food'], ['shop', '🛍️ Shopping'], ['kids', '🎢 Fun'], ['night', '🌙 Night'], ['free', '🆓 Free'], ['maybe', '🤔 Maybe']];
 const tagLabel = (k) => (TAGS.find((t) => t[0] === k) || [k, k])[1];
@@ -72,6 +73,7 @@ export function ideasScreen(ctx, arg) {
   const city = cityFor(ctx, searchDate);
   let list = S.ideas();
   if (date) list = list.filter((x) => x.date === date || !x.date);
+  else if (!past.show) list = list.filter((x) => !x.date || x.date >= t);
   if (tagFilter) list = list.filter((x) => (x.tags || []).includes(tagFilter));
   const count = (d) => S.ideas().filter((x) => x.date === d).length;
   return `<div class="screen ideas-screen">
@@ -84,24 +86,19 @@ export function ideasScreen(ctx, arg) {
     <div class="section" style="padding-bottom:0">
       <button class="btn" type="button" data-newidea data-date="${searchDate}" data-title="">+ Save an idea or link</button>
     </div>
-    <div class="night-row"><a href="#/ideas" class="night all${date ? '' : ' on'}">All<b>★</b></a>${all.map((d) => `<a href="#/ideas/${d}" class="night${d === date ? ' on' : ''}">${wday(d)}<b>${dnum(d)}</b>${count(d) ? `<i class="plan-dot">${count(d)}</i>` : ''}</a>`).join('')}</div>
+    <div class="night-row"><a href="#/ideas" class="night all${date ? '' : ' on'}">All<b>★</b></a>${pastButton(all, t, 'night')}${shownDays(all, t, date).map((d) => `<a href="#/ideas/${d}" class="night${d === date ? ' on' : ''}">${wday(d)}<b>${dnum(d)}</b>${count(d) ? `<i class="plan-dot">${count(d)}</i>` : ''}</a>`).join('')}</div>
     <div class="tag-row">${[['', 'All'], ...TAGS].map(([k, l]) => `<button type="button" class="chip${tagFilter === k ? ' on' : ''}" data-tagfilter="${k}" aria-pressed="${tagFilter === k}">${l}</button>`).join('')}</div>
     <div class="section"><div class="stack">${list.length ? list.map((x) => ideaCard(ctx, x)).join('') : `<p class="empty">${date ? `No ideas for ${esc(dayShort(date))} yet.` : 'No ideas saved yet.'} Search above, or tap a big thing on a day to explore it.</p>`}</div></div>
     <div class="end-space"></div>
   </div>`;
 }
 
-// A short block for the day screen: ideas saved for that day, and a way to explore.
+// The day screen: ideas saved for that day (up to 3), shown inside "Our plans for this day".
 export function dayIdeas(ctx, date) {
-  const { I, esc } = ctx;
+  const { I } = ctx;
   const list = S.ideas().filter((x) => x.date === date);
-  return `<div class="section">
-    <p class="section-title">Ideas for this day</p>
-    <div class="stack">${list.slice(0, 3).map((x) => ideaCard(ctx, x)).join('')}</div>
-    <div class="idea-actions">
-      <a class="btn light" href="#/ideas/${date}">${list.length > 3 ? `See all ${list.length} ideas` : 'Explore and save ideas'} ${I.chevron(16)}</a>
-    </div>
-  </div>`;
+  if (!list.length) return '';
+  return `${list.slice(0, 3).map((x) => ideaCard(ctx, x)).join('')}${list.length > 3 ? `<a class="btn light" href="#/ideas/${date}">See all ${list.length} saved ideas ${I.chevron(16)}</a>` : ''}`;
 }
 
 function ideaCard({ I, esc }, x) {

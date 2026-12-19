@@ -5,7 +5,7 @@ import * as S from './shared.js';
 import * as Wx from './weather.js';
 import { moneyScreen, wireMoney } from './money.js';
 import { mapScreen, wireMap } from './map.js';
-import { daysScreen, wireDays, plansScreen } from './days.js';
+import { daysScreen, wireDays, plansScreen, past } from './days.js';
 import { drawStepMap } from './stepmap.js';
 import { budgetScreen, wireBudget } from './budget.js';
 import { initTix, addedCards, addButton, todayTix, addedPage, onBookedTicket, addScreen, hydrateTix } from './addtix.js';
@@ -465,7 +465,9 @@ function trip() {
   const f = FILTERS.find((x) => x.id === tripFilter) || FILTERS[0];
   const list = T.journeys.filter((j) => !f.kinds || f.kinds.includes(j.kind));
   const t = today();
-  const dates = [...new Set(list.map((j) => j.date))];
+  const allDates = [...new Set(list.map((j) => j.date))];
+  const dates = past.show ? allDates : allDates.filter((d) => d >= t);
+  const pastN = allDates.length - dates.length;
   const groups = dates.map((d) => {
     const js = list.filter((j) => j.date === d);
     const open = !closedDays.has(d);
@@ -482,7 +484,7 @@ function trip() {
     ${header('Getting around', `${T.journeys.length} journeys · ${todo} still to book`, 'var(--blue)')}
     <div class="section" style="padding-bottom:0"><a class="card card-link money-link" href="#/days"><span class="money-icon" style="background:#0E7FA0">🗾</span><span class="grow"><span class="title" style="display:block">Day by day, with maps</span><span class="sub" style="display:block">Where we are each day, and our plans</span></span>${I.chevron()}</a>${bagsLink('Where the suitcases are each day, and sending them ahead')}</div>
     ${T.transportNote ? `<div class="section" style="padding-bottom:0"><a class="note note-green card-link" href="#/taxis"><span style="flex-shrink:0">${I.kindTile('van', 44)}</span><div class="grow"><p class="title">${esc(T.transportNote.title)}</p><p>${esc(T.transportNote.text)}</p></div><span class="note-go">${I.chevron(18)}</span></a></div>` : ''}
-    <div class="day-tools"><button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
+    <div class="day-tools">${pastN || past.show ? `<button type="button" class="chip" data-act="show-past" aria-pressed="${past.show}">${past.show ? 'Hide past days' : `Show ${pastN} past day${pastN > 1 ? 's' : ''}`}</button>` : ''}<button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
     <div class="section stack" style="padding-top:6px">${groups || '<p class="empty">Nothing here.</p>'}</div>
     <div class="end-space"></div>
   </div>`;
@@ -875,8 +877,14 @@ function showBig(key) {
 }
 
 /* ---------- tickets wallet ---------- */
+let usedOpen = false;
 function tickets() {
-  const todo = toBook();
+  const t = today();
+  const all = [...T.tickets.map((k) => ({ date: k.date, html: `<a class="card tk card-link" href="#/ticket/${k.id}">${I.kindTile(k.kind, 56)}<div class="grow"><p class="eyebrow">${fmt(k.date)}</p><p class="title" style="margin-top:2px">${esc(k.title)}</p>${k.refs && k.refs[0] ? `<p class="ref-line">${esc(k.refs[0].value)}</p>` : `<p class="sub">${esc(k.detail)}</p>`}${k.print && k.date >= t ? `<span class="print-flag">${I.printer()} Print before we go</span>` : ''}${addedCount(k)}</div>${I.chevron()}</a>` })), ...addedCards()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  // Tickets for days that have passed are used: they sit in a folded list at the bottom.
+  const coming = all.filter((x) => !x.date || x.date >= t);
+  const used = all.filter((x) => x.date && x.date < t);
+  const todo = toBook().filter((b) => b.journey.date >= t);
   const nights = T.hotels.reduce((n, h) => n + daysBetween(h.checkIn, h.checkOut), 0);
   return `<div class="screen">
     ${header('Tickets and documents', 'Everything you might need to show someone', '#FFC93C', true)}
@@ -887,9 +895,11 @@ function tickets() {
       ${DOCS.map((d) => `<a class="lrow" href="#/doc/${d.id}"><span class="lthumb doc-ic">${d.icon()}</span><span class="grow"><b>${esc(d.title)}</b><small>${esc(docSub(d))}</small></span>${I.chevron(16)}</a>`).join('')}
     </div></div>
     <div class="section"><p class="section-title">Our tickets</p>${addButton()}<div class="stack"${addButton() ? ' style="margin-top:12px"' : ''}>
-      ${[...T.tickets.map((k) => ({ date: k.date, html: `<a class="card tk card-link" href="#/ticket/${k.id}">${I.kindTile(k.kind, 56)}<div class="grow"><p class="eyebrow">${fmt(k.date)}</p><p class="title" style="margin-top:2px">${esc(k.title)}</p>${k.refs && k.refs[0] ? `<p class="ref-line">${esc(k.refs[0].value)}</p>` : `<p class="sub">${esc(k.detail)}</p>`}${k.print ? `<span class="print-flag">${I.printer()} Print before we go</span>` : ''}${addedCount(k)}</div>${I.chevron()}</a>` })), ...addedCards()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map((x) => x.html).join('')}
+      ${coming.map((x) => x.html).join('')}
+      ${coming.length ? '' : '<p class="empty">No tickets left. Welcome home!</p>'}
       <a class="card tk card-link" href="#/hotels" style="align-items:center">${I.hotel(48)}<span class="grow"><span class="title" style="display:block">All ${T.hotels.length} hotels</span><span class="sub" style="display:block">${nights} nights for all 8, booked on Booking.com.</span></span>${I.chevron()}</a>
     </div></div>
+    ${used.length ? `<div class="section"><details class="used-tix"${usedOpen ? ' open' : ''}><summary class="btn light">Used tickets (${used.length})</summary><div class="stack" style="margin-top:12px">${used.reverse().map((x) => x.html).join('')}</div></details></div>` : ''}
     ${todo.length && isGrownUp() ? `<div class="section"><p class="section-title">Still to book (${todo.length}, parents)</p><div class="stack">
       ${todo.map((b) => `<a class="card card-link" href="#/journey/${b.journey.id}">${I.kindTile(b.journey.kind, 56)}<span class="grow"><span class="eyebrow" style="display:block">${fmt(b.journey.date)}</span><span class="title" style="display:block;font-size:17px;margin-top:2px">${esc(b.label)}</span></span><span class="status st-book">Book now</span></a>`).join('')}
     </div></div>` : ''}
@@ -2082,6 +2092,9 @@ function render() {
   if (inConvo() && chatPinned) { toBottom(); requestAnimationFrame(toBottom); }
 }
 
+// Keep "Used tickets" open or closed when the screen redraws.
+app.addEventListener('toggle', (e) => { if (e.target.classList?.contains('used-tix')) usedOpen = e.target.open; }, true);
+
 // One listener for every button on every screen.
 app.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-react],[data-reactopen],[data-filter],[data-big],[data-copy],[data-remove],[data-zoom],[data-act],[data-me],[data-preset],[data-unshout],[data-undiary],[data-full],[data-vote],[data-day],[data-app],[data-pp-edit],[data-planin],[data-unplan],[data-msg],[data-unmsg],[data-mpic],[data-pick],[data-pickset]');
@@ -2133,6 +2146,7 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.ppEdit) { ppState.editing = t.dataset.ppEdit; render(); window.scrollTo(0, 0); return; }
   if (act === 'pp-cancel') { ppState.editing = null; render(); return; }
   if (t.dataset.day) { const d = t.dataset.day; if (closedDays.has(d)) closedDays.delete(d); else closedDays.add(d); render(); return; }
+  if (act === 'show-past') { past.show = !past.show; render(); return; }
   if (act === 'open-all') { closedDays = new Set(); render(); return; }
   if (act === 'close-all') { closedDays = new Set(T.journeys.map((j) => j.date)); render(); return; }
   if (t.dataset.vote) { const [d, kind, val] = t.dataset.vote.split('|'); S.vote(d, S.me(), kind, val); render(); return; }

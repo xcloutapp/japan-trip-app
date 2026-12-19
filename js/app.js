@@ -997,9 +997,9 @@ function ticketPage(id) {
   const files = (k.files || []).filter((f) => !f.qr);
   return `<div class="screen">
     ${header(esc(k.title), `${fmt(k.date)} · ${esc(k.detail)}`, '#FFC93C', true)}
+    ${k.paidEmails ? `<div class="section"><p class="section-title">${esc(k.paidEmails.title)}</p><div class="stack">${k.paidEmails.items.map((f) => `<figure class="card ticket-pic"><img data-file="${f.src}" data-zoom data-caption="${esc(f.label)}" alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap to open it full screen.</figcaption></figure>`).join('')}</div></div>` : ''}
     ${k.print ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">Print these before we go</p><p>The gates only take paper tickets.</p></div></div>` : ''}
     ${k.collect ? `<div class="note note-yellow">${I.printer(36)}<div><p class="title">${esc(k.collect.title)}</p><p>${esc(k.collect.text)}</p></div></div>` : ''}
-    ${k.paidEmails ? `<div class="section"><p class="section-title">${esc(k.paidEmails.title)}</p><div class="stack">${k.paidEmails.items.map((f) => `<figure class="card ticket-pic"><img data-file="${f.src}" data-zoom data-caption="${esc(f.label)}" alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap to open it full screen.</figcaption></figure>`).join('')}</div></div>` : ''}
     ${k.staff ? `<div class="section"><p class="section-title">${esc(k.staff.title || 'Show this to staff')}</p><div class="card pad staff-note"><p class="staff-jp" lang="ja">${esc(k.staff.ja).replace(/\n/g, '<br>')}</p><p class="sub">${esc(k.staff.en)}</p></div></div>` : ''}
     ${qrs.length ? `<div class="section"><p class="section-title">${esc(k.qrTitle || 'Scan at the gate')}</p><div class="stack">${qrs.map((f) => `<figure class="card qr-card"><img data-file="${f.src}" data-zoom data-qr alt="${esc(f.label)}"><figcaption><b>${esc(f.label)}</b><br>Tap the code to show it full screen. Turn your screen brightness up.</figcaption></figure>`).join('')}</div></div>` : ''}
     ${k.seats ? seatTickets(k) : ''}

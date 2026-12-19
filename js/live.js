@@ -2,6 +2,7 @@
 // Fetched when the day planner or Disney Day is open, then every 5 minutes while the app is in front.
 // Every ride then shows its "current wait". Only on the park day itself do they also steer the plan
 // (as waits "by live feed"; anything typed in later still wins).
+import { catalog } from './disney-catalog.js';
 import { setLive } from './park.js';
 
 const PARK = { tds: '67b290d5-3478-4f23-b601-2f8fb71ba803', tdl: '3cc919f1-d16d-43e0-8c3f-1dd269bd1a42' };
@@ -34,7 +35,8 @@ export function parseLive(park, data, now = Date.now()) {
   const open = rides.filter((l) => l.status === 'OPERATING').length;
   if (open < rides.length * 0.3) return {}; // the park isn't open yet (or has closed): nothing useful
   const out = {};
-  Object.entries(NAMES[park] || {}).forEach(([id, start]) => {
+  const names = Object.fromEntries(Object.entries(catalog[park] || {}).map(([id, [title]]) => [id, title.toLowerCase().replace(/’/g, "'")]));
+  Object.entries({ ...names, ...NAMES[park] }).forEach(([id, start]) => {
     const l = rides.find((r) => (r.name || '').toLowerCase().replace(/’/g, '\'').startsWith(start));
     if (!l) return;
     const fresh = !l.lastUpdated || now - Date.parse(l.lastUpdated) < 90 * 60000;
@@ -50,16 +52,18 @@ async function pull(force) {
   if (!on || busy) return;
   const old = load(on.park);
   if (!force && old && Date.now() - old.at < EVERY - 10000) { setLive(on.date, old.waits, on.onDay); return; }
+  const request = on;
   busy = true;
   try {
     const res = await fetch(`https://api.themeparks.wiki/v1/entity/${PARK[on.park]}/live`, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
-    const waits = parseLive(on.park, await res.json());
+    const waits = parseLive(request.park, await res.json());
+    if (on !== request) return;
     localStorage.setItem(key(on.park), JSON.stringify({ at: Date.now(), waits }));
     setLive(on.date, waits, on.onDay);
     if (on.redraw) on.redraw();
   } catch { /* no signal: keep the last ones, they age out by themselves */ }
-  busy = false;
+  finally { busy = false; if (on && on !== request) pull(); }
 }
 
 // Call on each draw of the planner or Disney Day, with the date it shows (or none for the next park day).

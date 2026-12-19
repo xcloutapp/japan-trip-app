@@ -684,3 +684,16 @@
 .dx-fp {
   padding: 6px 8px 6px 11px;
 }
+.dx-own {
+  font-size: 13px;
+  color: #44546c;
+}
+.dx-own button {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  min-height: 40px;
+  border-radius: 12px;
+  background: #eef3fb !important;
+  font-weight: 900 !important;
+}

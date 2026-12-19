@@ -6,7 +6,7 @@
 // Finished steps get out of the way; a small "Our picks" link keeps them reachable.
 // Picks live in state/park <date>.p.<name>.<id>, next to the park planner's own fields.
 import * as S from './shared.js';
-import { PARKS, dayPlan, markItem, clock, waitLabel } from './park.js';
+import { PARKS, dayPlan, markItem, clock, waitLabel, toMin } from './park.js';
 
 /* ---------- photos: img/rides/<park>-<id>.jpg ---------- */
 // Photos Steve picked (13 Dec), credited to the site each came from.
@@ -227,7 +227,7 @@ export function disneyScreen(ctx, arg = '') {
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
   if (v === 'classic') return mapScreen(ctx, date, day);
-  if (v === 'map') return `<main class="dx" data-date="${date}"><a href="#/disney/${date}.classic">Loading park… Open classic map</a></main>`;
+  if (v === 'map' || v === 'plan') return `<main class="dx" data-date="${date}" data-level="${v}"><a href="#/disney/${date}.classic">Loading park… Open classic map</a></main>`;
   return homeScreen(ctx, date, day, phase, top);
 }
 
@@ -266,7 +266,8 @@ function homeScreen(ctx, date, day, phase, top) {
         <b>Our list is in</b><span>${r.fit} ${r.fit === 1 ? 'thing fits' : 'things fit'} the day.${r.tied.length ? ' One tie to settle.' : ''}</span>
         <span class="dd-mini">${r.rows.slice(0, 3).map((x, i) => `<span><i style="background:${x.bg}">${i + 1}</i>${esc(x.name)}</span>`).join('')}</span>
         <span class="dd-go">See the whole list</span></a>
-      <p class="dd-note">On the morning of the ${nth(Number(date.slice(8)))} this turns into the day plan.</p>
+      ${planCard(ctx, date)}
+      <p class="dd-note">On the morning of the ${nth(Number(date.slice(8)))} this turns live: next ride, the way there and fast pass reminders.</p>
       ${isGrownUp() ? `<button class="dd-btn ghost" type="button" data-dd-phase="${date}.pick">Parent: reopen picking</button>` : ''}`;
   } else if (phase === 'park') {
     const plan = dayPlan(T, date, today());
@@ -282,6 +283,21 @@ function homeScreen(ctx, date, day, phase, top) {
   }
   return `<div class="dd">${hero(ctx, date, day, badge)}${top}<div class="dd-body">${body}</div>
     ${phase !== 'pick' ? `<div class="dd-foot">${phase === 'list' ? `<a class="dd-link" href="#/disney/${date}.map">Park map</a>` : ''}<a class="dd-link" href="#/disney/${date}.list">Our picks</a></div>` : ''}</div>`;
+}
+
+// Before the day: the app's plan for the day, with when to buy each fast pass.
+function planCard(ctx, date) {
+  const { T, esc, today } = ctx;
+  const plan = dayPlan(T, date, today());
+  if (!plan) return '';
+  const opens = toMin(plan.day.open) || 540;
+  const rows = plan.rows.filter((r) => !r.late);
+  const fps = plan.items.filter((x) => x.fpBuy != null || (x.booked && x.xp)).sort((a, b) => (a.fpBuy ?? 0) - (b.fpBuy ?? 0));
+  return `<a class="dd-big green" href="#/disney/${date}.plan">
+      <span class="dd-kicker dark">Our plan for the day</span><b>${rows.length} of ${plan.rows.length} fit</b>
+      ${fps.length ? `<span class="dd-mini">${fps.map((x) => `<span><i style="background:#F08A24;color:#fff">🎟</i>${esc(x.t.replace(/^(Anna and Elsa's |Enchanted Tale of )/, ''))}: ${x.booked ? 'bought, ' + esc(clock(toMin(x.at))) : x.fpBuy <= opens ? 'buy at the gate' : 'buy ' + esc(clock(x.fpBuy))}</span>`).join('')}</span>` : ''}
+      <span class="dd-mini">${rows.slice(0, 4).map((r, i) => `<span><i>${i + 1}</i>${esc(clock(r.start))} ${esc(r.x.t)}</span>`).join('')}</span>
+      <span class="dd-go">See the whole day</span></a>`;
 }
 
 const nth = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;

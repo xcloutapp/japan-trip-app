@@ -5,6 +5,7 @@
 // The thinking happens on the phone (no internet needed). "Copy for Claude" copies where we're at
 // as text, for a second opinion.
 import * as S from './shared.js';
+import { fastPlan } from './disney-fastpass.js';
 
 /* ---------- the parks: areas, walking and rides ---------- */
 // Areas sit on a rough grid measured in walking minutes, so walking time = distance + 2.
@@ -189,6 +190,17 @@ function readItems(T, date) {
   });
 }
 
+// Disney days: plan the fast passes we haven't bought yet as if we buy each one at its planned time,
+// with a return time about an hour later. Only for planning; nothing is saved.
+function withFast(T, date, items) {
+  const day = dayInfo(T, date);
+  if (!day || !['tds', 'tdl'].includes(day.park)) return items;
+  const opens = toMin(day.open) || 540;
+  const fp = fastPlan(day.park, items, S.park(date).m || {}, opens);
+  const buy = new Map(fp.plan.filter((r) => !r.got && r.buyAt != null).map((r) => [r.x.id, r.buyAt]));
+  return items.map((x) => (buy.has(x.id) && !x.booked && !x.st ? { ...x, xp: true, at: '', win: '', from: hhmm(buy.get(x.id) + 60), fpBuy: buy.get(x.id) } : x));
+}
+
 // Live waits from the parks' feed (js/live.js), per date. A wait someone typed in more recently wins.
 const LIVE = {}; // steer the plan (park day only)
 const NOW = {};  // shown as "current wait" (any day the park is open)
@@ -343,21 +355,30 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
     rows.push({ x: f, start: s, wait, end: s + wait + f.d, walk: w, pin: true, leaveBy: lastIn(f) - w - (f.k === 'show' ? 15 : 5), missed: s > lastIn(f) });
     placed.add(f.id); t = s + wait + f.d; at = f.z;
   };
-  for (const x of flex) {
+  const fitEnd = (x) => {
+    const w = walk(P, at, x.z);
+    const wait = waitFor(x, waits, t + w, now, factor);
+    const start = Math.max(t + w, toMin(x.from) ?? 0, toMin(x.at) ?? 0);
+    return { w, wait, start, end: start + wait + x.d };
+  };
+  const fitsBefore = (x, c, f) => !f || c.end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) <= lastIn(f);
+  const queue = [...flex];
+  while (queue.length) {
+    let x = queue[0];
     if (x.after && pins.some((f) => f.id === x.after && !placed.has(f.id))) { while (!placed.has(x.after)) placePin(nextPin()); }
-    let w; let wait; let start; let end;
-    const calc = () => {
-      w = walk(P, at, x.z);
-      wait = waitFor(x, waits, t + w, now, factor);
-      start = Math.max(t + w, toMin(x.from) ?? 0, toMin(x.at) ?? 0);
-      end = start + wait + x.d;
-    };
-    calc();
-    let f = nextPin();
-    while (f && end + walk(P, x.z, f.z) + (f.k === 'show' ? 15 : 5) > lastIn(f)) { placePin(f); calc(); f = nextPin(); }
-    const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && start - now < 30;
-    rows.push({ x, start, wait, end, walk: w, typed });
-    t = end; at = x.z;
+    let c = fitEnd(x);
+    const f = nextPin();
+    if (!fitsBefore(x, c, f)) {
+      // Our next pick won't fit before the booked time: fill the gap with a later one that does,
+      // rather than standing around until the booking.
+      const y = queue.find((q) => q !== x && !q.after && fitsBefore(q, fitEnd(q), f));
+      if (!y) { placePin(f); continue; }
+      x = y; c = fitEnd(y);
+    }
+    queue.splice(queue.indexOf(x), 1);
+    const typed = waits[x.id] && (Date.now() - waits[x.id].at) / 60000 < FRESH && c.start - now < 30;
+    rows.push({ x, start: c.start, wait: c.wait, end: c.end, walk: c.w, typed });
+    t = c.end; at = x.z;
   }
   while (nextPin()) placePin(nextPin());
   const stop = toMin(day.leave || day.close) || 1320;
@@ -395,7 +416,7 @@ export function parkScreen(ctx, arg) {
   if (!day || !PARKS[day.park]) return `<div class="screen"><p class="empty">No park days in the trip yet.</p></div>`;
   const P = PARKS[day.park];
   FAST = P.fast;
-  const items = readItems(T, date);
+  const items = withFast(T, date, readItems(T, date));
   const waits = readWaits(date);
   const meta = S.park(date).m || {};
   const isToday = date === today();
@@ -430,7 +451,7 @@ export function parkScreen(ctx, arg) {
   const tags = (x) => [
     x.booked ? `<span class="ptag booked">Booked ${esc(clock(toMin(x.at)))}</span>` : '',
     !x.booked && toMin(x.at) !== null ? `<span class="ptag time">${x.k === 'entry' && x.win ? `${esc(clock(toMin(x.at)))} to ${esc(clock(toMin(x.win)))}` : esc(clock(toMin(x.at)))}</span>` : '',
-    x.xp ? `<span class="ptag xp">${FAST}</span>` : '',
+    x.fpBuy != null ? `<span class="ptag booked">🎟 Buy fast pass ${x.fpBuy <= (toMin(dayInfo(T, date).open) || 540) ? 'at the gate' : esc(clock(x.fpBuy))}</span>` : x.xp ? `<span class="ptag xp">${FAST}</span>` : '',
     x.after ? `<span class="ptag">After ${esc((items.find((i) => i.id === x.after) || {}).t || 'entry')}</span>` : '',
     x.who ? `<span class="ptag">${esc(x.who)}</span>` : ''
   ].join('');
@@ -761,7 +782,7 @@ export function dayPlan(T, date, todayStr) {
   const day = dayInfo(T, date);
   if (!day || !PARKS[day.park]) return null;
   const P = PARKS[day.park];
-  const items = readItems(T, date);
+  const items = withFast(T, date, readItems(T, date));
   const waits = readWaits(date);
   const meta = S.park(date).m || {};
   const opens = toMin(day.open) || 9 * 60;
@@ -790,7 +811,7 @@ export function bookItem(T, date, id, at, win) {
   save(date, x, at ? { at, win, booked: true, xp: true } : { at: '', win: '', booked: false, xp: false });
 }
 export { PARKS };
-export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm };
+export const _test = { PARKS, simulate, choices, walk, readItems, toMin, hhmm, withFast, smartOrder, planInOrder, readWaits, crowd };
 
 // A read-only snapshot for map pins. Keep preview waits out of future day plans.
 export function mapWaits(date, now, preview) {

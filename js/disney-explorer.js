@@ -41,7 +41,7 @@ export async function mountExplorer(root, ctx, assets) {
   }
   const { net } = source;
   if (state.date !== date)
-    state = { date, scale: 1, tilt: false, tab: plan.items.length ? 'Our list' : 'All rides', level: 0, nope: {} };
+    state = { date, scale: 1, tilt: false, tab: plan.items.length ? 'Our list' : 'All rides', level: root.dataset.level === 'plan' ? 2 : 0, nope: {} };
   const s = state;
   const waitFor = mapWaits(date, plan.now, plan.preview);
   const list = [...plan.items];
@@ -358,7 +358,7 @@ export async function mountExplorer(root, ctx, assets) {
     };
     const row = (r, n, cls = '') =>
       `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' || cls === 'late' ? '' : slot(r) ? clock(r === next ? Math.max(plan.now + r.walk, r.at ?? 0) : slot(r).start) : ''}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
-    return `${fpForm()}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
+    return `${fpForm()}${meta.order ? `<p class="dx-own">This follows an order someone set by hand. ${button('replan', '🔄 Let the app plan the day')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
  ${fpSection()}
  ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
  <div class="dx-nowline">${plan.preview ? 'Plan starts ' + clock(plan.now) : 'Now ' + clock(plan.now)}</div>
@@ -441,6 +441,11 @@ export async function mountExplorer(root, ctx, assets) {
       s.level = a === 'whole' ? 2 : 0;
       s.id = null;
       sheet.scrollTop = 0;
+    } else if (a === 'replan') {
+      S.setParkMeta(date, 'order', '');
+      s.target = null;
+      ctx.render();
+      return;
     } else if (a === 'nope') {
       s.nope[rows[+el.dataset.row].x.id] = Date.now() + 20 * 60000;
     } else if (a === 'swap') {

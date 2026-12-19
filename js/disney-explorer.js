@@ -336,7 +336,7 @@ export async function mountExplorer(root, ctx, assets) {
     if (!fast.plan.length) return '';
     const people = (T.travellers || []).length || 1;
     const total = fast.plan.reduce((a, r) => a + r.price, 0) * people;
-    return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small>Buy in the Tokyo Disney Resort app once we're inside (one phone can buy for everyone whose ticket is in its My Plan). The next one unlocks 60 min after buying, or when the last one's time starts.</small>
+    return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small>Buy in the Tokyo Disney Resort app once we're inside (one phone can buy for everyone whose ticket is in its My Plan). The next one unlocks 60 min after buying, or sooner once the last one's return time starts, so pick the earliest return time offered. The 60 min is per ticket, so buying on more phones doesn't speed it up.</small>
  ${fast.plan.map((r, i) => `<div class="dx-fpc${r.got ? ' got' : ''}"><b class="dx-fpn">${r.got ? '✓' : i + 1}</b><div><p><b>${esc(r.x.t)}</b> <span>${yen(r.price)} each</span></p>${r.got ? `<small>Got it: ${esc(clock(toMin(r.got.a)))}${r.x.win ? ' – ' + esc(clock(toMin(r.x.win))) : ''}. Bought ${esc(clock(toMin(r.got.b)))}.</small>${button('fpundo', 'Change')}` : `<small>${esc(r.why)}</small><small class="when">Buy ${esc(whenText(r, opens))}</small>${button('fpbuy', 'I bought it', 'fpb')}`}</div></div>`.replace(/data-act="(fpbuy|fpundo)"/, `data-act="$1" data-id="${esc(r.x.id)}"`)).join('')}
  <small>${fast.plan.length} passes × ${people} people ≈ <b>${yen(total)}</b>.${fast.others.length ? ' Also possible: ' + fast.others.map((r) => esc(r.x.t.replace(/ \(.*\)/, '')) + ' ' + yen(r.price)).join(', ') + '.' : ''}</small></div>`;
   }

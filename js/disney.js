@@ -6,7 +6,7 @@
 // Finished steps get out of the way; a small "Our picks" link keeps them reachable.
 // Picks live in state/park <date>.p.<name>.<id>, next to the park planner's own fields.
 import * as S from './shared.js';
-import { PARKS, dayPlan, markItem, clock } from './park.js';
+import { PARKS, dayPlan, markItem, clock, waitLabel } from './park.js';
 
 /* ---------- photos: img/rides/<park>-<id>.jpg ---------- */
 // Photos Steve picked (13 Dec), credited to the site each came from.
@@ -572,7 +572,7 @@ function nextLine(plan, r) {
   return [
     PARKS[plan.day.park].zones[x.z] ? PARKS[plan.day.park].zones[x.z][0] : '',
     w ? `walk ~${w} min${inPark(plan.day.park, map.gps) ? ' from you' : ''}` : 'right here',
-    x.k === 'show' ? 'be there 15 min early' : x.booked ? 'booked' : r.wait ? `wait ~${r.wait} min${x.xp ? ' Premier Access' : r.typed ? '' : ' (guess)'}` : ''
+    x.k === 'show' ? 'be there 15 min early' : x.booked ? 'booked' : r.wait ? waitLabel(plan.date, x, r.wait, r.typed, 'Premier Access') : ''
   ].filter(Boolean).join(' · ');
 }
 

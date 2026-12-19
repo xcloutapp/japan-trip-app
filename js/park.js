@@ -190,8 +190,16 @@ function readItems(T, date) {
 }
 
 // Live waits from the parks' feed (js/live.js), per date. A wait someone typed in more recently wins.
-const LIVE = {};
-export function setLive(date, waits) { LIVE[date] = waits || {}; }
+const LIVE = {}; // steer the plan (park day only)
+const NOW = {};  // shown as "current wait" (any day the park is open)
+export function setLive(date, waits, onDay) { NOW[date] = waits || {}; LIVE[date] = onDay ? NOW[date] : {}; }
+// What to say about a ride's queue: the live current wait if we have one, else the usual wait for that time.
+export function waitLabel(date, x, wait, typed, fast) {
+  if (x.xp) return `wait ~${wait} min ${fast || FAST}`;
+  const cur = (NOW[date] || {})[x.id];
+  if (cur && Date.now() - cur.at < 20 * 60000) return cur.m >= 900 ? 'closed right now' : `current wait ${cur.m} min`;
+  return typed ? `wait ${wait} min` : `usual wait ~${wait} min`;
+}
 function readWaits(date) {
   const w = (S.park(date).w) || {};
   const out = { ...(LIVE[date] || {}) };
@@ -445,7 +453,7 @@ export function parkScreen(ctx, arg) {
     return `<div class="pnext">
       <p class="pnext-k">Do this next</p>
       <p class="pnext-t">${KIND[c.x.k]} ${esc(c.x.t)}</p>
-      <p class="pnext-s">${esc(zone(c.x.z)[1])} ${esc(zone(c.x.z)[0])} · walk ~${c.w} min · ${c.x.k === 'show' ? 'be there 15 min early' : c.x.k === 'other' && !c.wait ? 'no queue' : `wait ~${c.wait} min${c.x.xp ? ` (${FAST})` : waits[c.x.id] && (Date.now() - waits[c.x.id].at) / 60000 < FRESH ? '' : ' (guess)'}`} · done about ${esc(clock(c.end))}</p>
+      <p class="pnext-s">${esc(zone(c.x.z)[1])} ${esc(zone(c.x.z)[0])} · walk ~${c.w} min · ${c.x.k === 'show' ? 'be there 15 min early' : c.x.k === 'other' && !c.wait ? 'no queue' : waitLabel(date, c.x, c.wait, waits[c.x.id] && (Date.now() - waits[c.x.id].at) / 60000 < FRESH)} · done about ${esc(clock(c.end))}</p>
       <p class="pnext-why">${esc(why(c, fixed, leaveBy, here))}</p>
       <div class="pnext-btns"><button type="button" class="pbtn ok" data-pdone="${c.x.id}">✓ Done</button><button type="button" class="pbtn" data-psnooze="${c.x.id}">Not now</button><button type="button" class="pbtn" data-pskip="${c.x.id}">Skip it</button></div>
     </div>`;
@@ -492,7 +500,7 @@ export function parkScreen(ctx, arg) {
   const planHtml = rows.map((r, i) => {
     const x = r.x;
     const next = i === 0;
-    const sub = [zone(x.z)[0], x.k === 'show' ? 'be there 15 min early' : r.wait && !x.booked ? `wait ~${r.wait} min${x.xp ? ` ${FAST}` : r.typed ? '' : ' (guess)'}` : '', x.booked ? 'booked' : ''].filter(Boolean).join(' · ');
+    const sub = [zone(x.z)[0], x.k === 'show' ? 'be there 15 min early' : r.wait && !x.booked ? waitLabel(date, x, r.wait, r.typed) : '', x.booked ? 'booked' : ''].filter(Boolean).join(' · ');
     return `<div class="prow2${r.pin ? ' pin' : ''}${next ? ' next' : ''}${r.late ? ' late' : ''}" data-row="${x.id}"${r.pin ? '' : ' data-flex="1"'}>
       <div class="prow2-top">
         <button type="button" class="prow2-main" data-popenplan="${x.id}" aria-expanded="${openPlan === x.id}">
@@ -558,7 +566,7 @@ export function parkScreen(ctx, arg) {
     <header class="bar plain"><div class="back-space"></div>
       <p class="eyebrow">${esc(fmt(date))} · ${doneN} of ${items.length} done</p>
       <h1>${esc(day.name || P.name)}</h1>
-      <p class="lead">${preview ? `Preview from opening time, ${esc(clock(opens))}. On the day it uses the real time.` : `It's ${esc(clock(real))}. ${factor > 1.15 ? 'Busier than usual.' : factor < 0.85 ? 'Quieter than usual.' : ''}`}${Object.keys(LIVE[date] || {}).length ? ' Live waits on (ThemeParks.wiki), every 5 min.' : ''}</p>
+      <p class="lead">${preview ? `Preview from opening time, ${esc(clock(opens))}. On the day it uses the real time.` : `It's ${esc(clock(real))}. ${factor > 1.15 ? 'Busier than usual.' : factor < 0.85 ? 'Quieter than usual.' : ''}`}${Object.keys(NOW[date] || {}).length ? ` Current waits are live (ThemeParks.wiki)${preview ? ', the plan times use usual waits until the day' : ''}.` : ''}</p>
     </header>
     <div class="section" style="padding-top:0">
       <p class="section-title">Our plan</p>
@@ -570,7 +578,7 @@ export function parkScreen(ctx, arg) {
     </div>
     <div class="section"><p class="section-title">Close to us</p><p class="sub" style="margin:-4px 0 8px">Pick where you are. Nearest first; tap Do next to make it the next ride.</p>${zones}
       <div class="card pnears">${nearHtml || '<p class="empty" style="padding:14px">Nothing close by.</p>'}</div></div>
-    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Add them as you see them on signs or the ${P.app}; until then the plan guesses.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
+    ${waitRows ? `<div class="section"><p class="section-title">Wait times</p><p class="sub" style="margin:-4px 0 10px">Optional. Live waits come in by themselves on the day; add one here if a sign says different.</p><div class="card pwaits">${waitRows}</div></div>` : ''}
     <div class="section"><p class="section-title">Our list</p><p class="sub" style="margin:-4px 0 6px">Tap one to change it: Must do, a set time, ${FAST}, done or skip.</p>${listRows}${addForm}</div>
     <div class="section">
       <button class="btn light" type="button" data-pclaude="${date}">💬 Copy for Claude</button>
@@ -766,7 +774,7 @@ export function dayPlan(T, date, todayStr) {
   try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
   const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
-  return { P, day, items, rows, here, now, preview, walkMin: (a, b) => walk(P, a, b) };
+  return { P, day, date, items, rows, here, now, preview, walkMin: (a, b) => walk(P, a, b) };
 }
 // Mark a plan item done ('done'), skipped ('skip') or back on ('').
 export function markItem(T, date, id, st) {

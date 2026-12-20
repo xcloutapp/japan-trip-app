@@ -795,3 +795,129 @@
   font-size: 16px;
   transform: none !important;
 }
+/* Disney Day first screen: whole day list and fast pass steps */
+.dd-fpsteps summary {
+  font-family: var(--head);
+  font-weight: 900;
+  font-size: 17px;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+}
+.dd-fpsteps summary::after {
+  content: 'Open ⌄';
+  font-size: 13px;
+  font-weight: 800;
+  color: #4a5875;
+}
+.dd-fpsteps[open] summary::after {
+  content: 'Close ⌃';
+}
+.dd-fpsteps summary::-webkit-details-marker {
+  display: none;
+}
+.dd-fpsteps ol {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.dd-fpsteps li {
+  padding: 9px 0;
+  border-top: 1.5px solid #e3e8f0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.dd-fpsteps li b {
+  display: block;
+  font-family: var(--head);
+  font-weight: 900;
+  font-size: 15px;
+}
+.dd-fpsteps li span {
+  display: block;
+}
+.dd-dr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px;
+  border-top: 1.5px solid #e3e8f0;
+  color: inherit !important;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.dd-dr i {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #102140;
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+}
+.dd-dr .t {
+  flex: none;
+  width: 58px;
+  font-weight: 900;
+  color: #105ce5;
+  font-size: 13px;
+}
+.dd-dr .n {
+  flex: 1;
+}
+.dd-dr em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #a4560c;
+  background: #fff0dc;
+  border-radius: 7px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+.dd-dr.past {
+  opacity: 0.45;
+}
+.dd-dr.past i {
+  background: #1a9e6b;
+}
+.dd-dr.past .n {
+  text-decoration: line-through;
+}
+.dd-dr.next {
+  background: #eaf1ff;
+  border-radius: 12px;
+  border: 2px solid #105ce5;
+}
+.dd-dr.next i {
+  background: #105ce5;
+}
+.dd-now {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #e8473c;
+  font-weight: 900;
+  font-size: 12px;
+  margin: 6px 0;
+  text-transform: uppercase;
+}
+.dd-now::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: #e8473c;
+}
+.dd-dayl .dd-btn {
+  margin-top: 10px;
+}
+.dd-dr.past.skip i {
+  background: #8a95a8;
+}

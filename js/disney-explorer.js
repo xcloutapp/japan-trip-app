@@ -369,7 +369,8 @@ export async function mountExplorer(root, ctx, assets) {
     return `<div class="dx-fpform"><p>🎟 <b>${esc(r.x.t)}</b>: what time did the app give us?</p><label>From <input type="time" name="fpa" value="${hm(at)}"></label><label>Until <input type="time" name="fpw" value="${hm(r.x.win && r.got ? toMin(r.x.win) : at + 60)}"></label><div>${button('fpsave', 'Save', 'y')}${button('fpcancel', 'Cancel')}${r.got ? button('fpdel', 'Not bought') : ''}</div></div>`;
   }
   function wholeDay() {
-    const doneRows = rows.filter((r) => r.planned && r.x.st);
+    const doneRows = rows.filter((r) => r.planned && r.x.st === 'done');
+    const dropped = rows.filter((r) => r.planned && r.x.st && r.x.st !== 'done');
     const total = doneRows.length + seq.length;
     const later = ordered.filter((r) => r && !r.x.st && !seq.includes(r));
     const slot = (r) => plan.rows.find((a) => a.x.id === r.x.id);
@@ -384,8 +385,15 @@ export async function mountExplorer(root, ctx, assets) {
  ${fpSection()}
  ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
  <div class="dx-nowline">${plan.preview ? 'Plan starts ' + clock(plan.now) : 'Now ' + clock(plan.now)}</div>
- ${seq.map((r, i) => row(r, i + 1, r === next ? 'next' : '') + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>'}
+ ${(() => {
+   const buys = fast.plan.filter((a) => !a.got && a.buyAt != null).map((a) => ({ at: Math.max(a.buyAt, opens, plan.now), a }));
+   const items = [...buys, ...seq.map((r, i) => ({ at: slot(r) ? slot(r).start : Infinity, r, i }))].sort((p, q) => p.at - q.at || (p.a ? -1 : 1));
+   return items.map(({ at, a, r, i }) => a
+     ? `<div class="dx-buy"><b>🎟</b><span class="t">${clock(at)}</span><span class="nm">Buy ${esc(a.x.t)} fast pass<small>Reminder 5 min before</small></span></div>`
+     : row(r, i + 1, r === next ? 'next' : '') + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>';
+ })()}
  ${later.length ? `<div class="dx-sec">Won't fit today (tap to look)</div>${later.map((r) => row(r, '–', 'late')).join('')}` : ''}
+ ${dropped.length ? `<div class="dx-sec">Dropped from the plan</div>${dropped.map((r) => row(r, '–', 'past')).join('')}` : ''}
  ${button('level0', 'Back to the map', 'dx-wholebtn')}`;
   }
   function card(r) {

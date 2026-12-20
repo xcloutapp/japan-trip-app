@@ -1,5 +1,5 @@
 import { dayPlan, markItem, mapWaits, toMin, clock, bookItem } from './park.js';
-import { fastPlan, readFp, yen, whenText } from './disney-fastpass.js';
+import { fastPlan, readFp, yen, whenText, TDR_APP } from './disney-fastpass.js';
 import * as S from './shared.js';
 import { catalog } from './disney-catalog.js';
 import { paths, recommend } from './disney-paths.js';
@@ -336,7 +336,7 @@ export async function mountExplorer(root, ctx, assets) {
   function fpStrip() {
     const d = fast.due;
     if (!d || d.buyAt == null || d.buyAt > plan.now + 10) return '';
-    return `<div class="dx-fp"><span>🎟 Buy <b>${esc(d.x.t.replace(/^(Anna and Elsa's |Enchanted Tale of )/, ''))}</b> fast pass ${d.buyAt <= opens ? 'at the gate' : 'now'}</span>${button('fpbuy', 'I bought it', 'fpb')}</div>`.replace('data-act="fpbuy"', `data-act="fpbuy" data-id="${esc(d.x.id)}"`);
+    return `<div class="dx-fp"><span>🎟 Buy <b>${esc(d.x.t.replace(/^(Anna and Elsa's |Enchanted Tale of )/, ''))}</b> fast pass ${d.buyAt <= opens ? 'at the gate' : 'now'}</span><a class="dx-tdr" href="${TDR_APP}" target="_blank" rel="noopener">📱 Open app</a>${button('fpbuy', 'I bought it', 'fpb')}</div>`.replace('data-act="fpbuy"', `data-act="fpbuy" data-id="${esc(d.x.id)}"`);
   }
   function upNext(r) {
     const { x } = r;
@@ -359,7 +359,7 @@ export async function mountExplorer(root, ctx, assets) {
     const people = (T.travellers || []).length || 1;
     const total = fast.plan.reduce((a, r) => a + r.price, 0) * people;
     return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small>Buy in the Tokyo Disney Resort app once we're inside (one phone can buy for everyone whose ticket is in its My Plan). The next one unlocks 60 min after buying, or sooner once the last one's return time starts, so pick the earliest return time offered. The 60 min is per ticket, so buying on more phones doesn't speed it up.</small>
- ${fast.plan.map((r, i) => `<div class="dx-fpc${r.got ? ' got' : ''}"><b class="dx-fpn">${r.got ? '✓' : i + 1}</b><div><p><b>${esc(r.x.t)}</b> <span>${yen(r.price)} each</span></p>${r.got ? `<small>Got it: ${esc(clock(toMin(r.got.a)))}${r.x.win ? ' – ' + esc(clock(toMin(r.x.win))) : ''}. Bought ${esc(clock(toMin(r.got.b)))}.</small>${button('fpundo', 'Change')}` : `<small>${esc(r.why)}</small><small class="when">Buy ${esc(whenText(r, opens))}</small>${button('fpbuy', 'I bought it', 'fpb')}`}</div></div>`.replace(/data-act="(fpbuy|fpundo)"/, `data-act="$1" data-id="${esc(r.x.id)}"`)).join('')}
+ ${fast.plan.map((r, i) => `<div class="dx-fpc${r.got ? ' got' : ''}"><b class="dx-fpn">${r.got ? '✓' : i + 1}</b><div><p><b>${esc(r.x.t)}</b> <span>${yen(r.price)} each</span></p>${r.got ? `<small>Got it: ${esc(clock(toMin(r.got.a)))}${r.x.win ? ' – ' + esc(clock(toMin(r.x.win))) : ''}. Bought ${esc(clock(toMin(r.got.b)))}.</small>${button('fpundo', 'Change')}` : `<small>${esc(r.why)}</small><small class="when">Buy ${esc(whenText(r, opens))}</small><a class="dx-tdr" href="${TDR_APP}" target="_blank" rel="noopener">📱 Open the Disney app</a>${button('fpbuy', 'I bought it', 'fpb')}`}</div></div>`.replace(/data-act="(fpbuy|fpundo)"/, `data-act="$1" data-id="${esc(r.x.id)}"`)).join('')}
  <small>${fast.plan.length} passes × ${people} people ≈ <b>${yen(total)}</b>.${fast.others.length ? ' Also possible: ' + fast.others.map((r) => esc(r.x.t.replace(/ \(.*\)/, '')) + ' ' + yen(r.price)).join(', ') + '.' : ''}</small></div>`;
   }
   function fpForm() {

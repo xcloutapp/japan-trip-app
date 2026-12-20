@@ -980,6 +980,44 @@
   font-weight: 700;
   font-size: 11.5px;
 }
-.dd-app .dd-btn {
-  margin-top: 10px;
+.dd-row2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dd-big .dd-go {
+  color: #fff !important;
+}
+.dd-big .dd-go.ghost {
+  background: #fff;
+  color: #102140 !important;
+  border: 2px solid #102140;
+}
+/* Opens the Tokyo Disney Resort app (its App Store page shows Open) */
+.dd-tdr,
+.dx-tdr {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: #102140;
+  color: #fff !important;
+  font-weight: 900;
+  font-size: 13px;
+  text-decoration: none;
+}
+.dd-tdr.sm {
+  flex: none;
+  margin-top: 0;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.dx-fp .dx-tdr {
+  margin-top: 0;
+  flex: none;
 }

@@ -47,5 +47,7 @@ export function fastPlan(park, items, meta, opens) {
   return { plan, others, due };
 }
 
+// The Tokyo Disney Resort app's App Store page: shows Get, or Open once it's installed. Fast passes are bought in it.
+export const TDR_APP = 'https://apps.apple.com/au/app/id1313147771';
 export const yen = (n) => '¥' + n.toLocaleString('en-AU');
 export const whenText = (r, opens) => (r.buyAt == null ? 'after the one before' : r.buyAt <= opens ? 'as soon as we are through the gate' : 'from ' + clock(r.buyAt));

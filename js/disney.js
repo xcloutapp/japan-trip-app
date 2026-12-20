@@ -322,18 +322,37 @@ function fastSteps(ctx, date, plan) {
     <p class="dd-sub">You can buy them anywhere inside the park, in the app, once our tickets have been scanned at the gate. The next one opens 60 minutes after buying, or sooner if the last pass's time starts first. The 60 minutes counts per ticket, so one phone buying for everyone is best.</p></details>`;
 }
 
+// Fast passes still to buy, with the time we can buy each one.
+function toBuy(plan) {
+  const opens = toMin(plan.day.open) || 540;
+  return plan.items.filter((x) => x.fpBuy != null && !x.booked).map((x) => ({ x, buy: Math.max(x.fpBuy, opens) })).sort((a, b) => a.buy - b.buy);
+}
+// Tells the reminder sender when to buy each fast pass (it alerts 5 minutes before). Saved only when it changes.
+function syncRemind(date, plan) {
+  const want = JSON.stringify(toBuy(plan).map(({ x, buy }) => ({ id: x.id, n: x.t, t: `${String(Math.floor(buy / 60)).padStart(2, '0')}:${String(buy % 60).padStart(2, '0')}` })));
+  if ((meta(date).remind || '[]') !== want) S.setParkMeta(date, 'remind', want);
+}
+
 // The whole day on the first screen: done (greyed), now, what's next, what won't fit.
 function dayList(ctx, date, plan) {
   const { esc } = ctx;
-  const done = plan.items.filter((x) => x.st);
+  syncRemind(date, plan);
+  const buys = toBuy(plan);
+  const done = plan.items.filter((x) => x.st === 'done');
+  const skipped = plan.items.filter((x) => x.st && x.st !== 'done');
   const rows = plan.rows.filter((r) => !r.late);
   const late = plan.rows.filter((r) => r.late);
   const tag = (x) => (x.booked && x.at ? ` <em>🎟 ${esc(clock(toMin(x.at)))}</em>` : x.fpBuy != null ? ' <em>🎟 fast pass</em>' : '');
   return `<div class="dd-card dd-dayl"><p class="dd-h">Our whole day · ${done.length} of ${done.length + plan.rows.length} done</p>
-    ${done.map((x) => `<div class="dd-dr past${x.st === 'done' ? '' : ' skip'}"><i>${x.st === 'done' ? '✓' : '–'}</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}
+    ${done.map((x) => `<div class="dd-dr past"><i>✓</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}
     <div class="dd-now">${plan.preview ? 'Plan starts ' + esc(clock(plan.now)) : 'Now ' + esc(clock(plan.now))}</div>
-    ${rows.map((r, i) => `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${esc(clock(r.start))}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span></a>`).join('')}
+    ${[...buys.map((b) => ({ at: Math.max(b.buy, plan.now), buy: b })), ...rows.map((r, i) => ({ at: r.start, r, i }))]
+      .sort((a, b) => a.at - b.at || (a.buy ? -1 : 1))
+      .map(({ at, buy, r, i }) => buy
+        ? `<div class="dd-dr buy"><i>🎟</i><span class="t">${esc(clock(at))}</span><span class="n">Buy ${esc(buy.x.t)} fast pass<em>reminder 5 min before</em></span></div>`
+        : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${esc(clock(r.start))}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span></a>`).join('')}
     ${late.length ? `<p class="dd-sub">Won't fit today: ${late.map((r) => esc(r.x.t)).join(', ')}.</p>` : ''}
+    ${skipped.length ? `<p class="dd-sub dd-skiph">Dropped from the plan</p>${skipped.map((x) => `<div class="dd-dr past skip"><i>–</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}` : ''}
     <a class="dd-btn" href="#/disney/${date}.plan">Open the whole day on the map</a></div>`;
 }
 

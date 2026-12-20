@@ -1,5 +1,6 @@
 // Sends the family's phone notifications (runs on Google's servers in Tokyo):
 //  - each morning plan time, 10 minutes before (for example "5:50am: Backpacks packed")
+//  - each Disney fast pass buy time, 5 minutes before (the app saves the times in state/park <date>.m.remind)
 //  - new family messages, to everyone except the person who wrote it
 //  - new private chat messages, only to the other people in that chat
 // Phones sign up for notifications in the app; their sign-ups are saved under trips/<trip>/push.
@@ -16,7 +17,8 @@ setGlobalOptions({ region: 'asia-northeast1', maxInstances: 2, memory: '256MiB' 
 
 const AHEAD = 10 * 60 * 1000;
 // Shown in the app's Settings so parents can see the sender on Google's servers is up to date.
-const SENDER = '2026-12-11';
+const SENDER = '2026-12-20';
+const FP_AHEAD = 5 * 60 * 1000;
 
 // The keys that prove notifications come from us. Made once and kept where phones can't read them.
 async function setup() {
@@ -74,6 +76,23 @@ exports.reminders = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/To
         const at = toMs(m.date, t.time, m.offset);
         const key = `${m.date} ${t.time} ${t.title}`.replace(/[.\/]/g, ' ');
         if (now >= at - AHEAD && now < at && !sent[key]) due.push({ key, t, date: m.date });
+      }
+    }
+    // Disney fast passes: [{ id, n: ride name, t: 'HH:MM' Japan time }] per park day.
+    const parkDays = (await state.doc('park').get()).data() || {};
+    for (const [date, day] of Object.entries(parkDays)) {
+      let list = [];
+      try { list = JSON.parse((day && day.m && day.m.remind) || '[]'); } catch { /* none */ }
+      for (const r of list) {
+        const [h, mi] = String(r.t).split(':').map(Number);
+        const [y, mo, dd] = date.split('-').map(Number);
+        const at = Date.UTC(y, mo - 1, dd, h, mi) - 9 * 3600 * 1000;
+        const key = `fp ${date} ${r.id} ${r.t}`.replace(/[.\/:]/g, ' ');
+        if (now >= at - FP_AHEAD && now < at && !sent[key]) {
+          const t12 = `${h % 12 || 12}:${String(mi).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+          await sendAll(trip, { title: `🎟 Buy ${r.n} fast pass at ${t12}`, body: 'In 5 minutes. Tokyo Disney Resort app › Disney Premier Access. Tick all our tickets and pick the earliest time, then tap "I bought it" in our app.', url: `#/disney/${date}`, tag: key }, null, 'remind');
+          await sentRef.set({ [key]: now }, { merge: true });
+        }
       }
     }
     for (const d of due) {

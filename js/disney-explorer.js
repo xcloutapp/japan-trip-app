@@ -287,7 +287,7 @@ export async function mountExplorer(root, ctx, assets) {
       .join('');
     const isList = !selected && s.tab === 'Shortest waits';
     sheet.dataset.level = s.level;
-    const handle = button('level', s.level === 2 ? '⌄' : '⌃', 'dx-handle');
+    const handle = button('level', `<i></i>${s.level === 2 ? 'Swipe down or tap for the map' : ''}`, 'dx-handle');
     const whole = !selected && !isList && s.level === 2;
     sheet.innerHTML =
       handle +
@@ -490,7 +490,7 @@ export async function mountExplorer(root, ctx, assets) {
       s.id = null;
       s.level = 0;
     } else if (a === 'level') {
-      s.level = (s.level + 1) % 3;
+      s.level = s.level === 2 ? 0 : s.level + 1;
       sheet.scrollTop = 0;
     } else if (a === '2D' || a === '3D') s.tilt = a === '3D';
     else if (a === 'plus' || a === 'minus') zoom(a === 'plus' ? 1.35 : 1 / 1.35);
@@ -585,16 +585,24 @@ export async function mountExplorer(root, ctx, assets) {
     zoom(Math.exp(-e.deltaY * 0.002));
     draw();
   };
+  // Swipe the panel up or down. Touch events still arrive while the panel scrolls (iPhone cancels
+  // pointer events then), so phones use those; a mouse uses pointer events.
+  const swipe = (dy, startTop) => {
+    if (Math.abs(dy) < 50) return;
+    if (dy > 0 && startTop > 2) return; // scrolling back up the list, not closing it
+    if (dy < 0 && sheet.scrollTop + sheet.clientHeight < sheet.scrollHeight - 2 && s.level) return;
+    const up = dy < 0;
+    s.level = up ? Math.min(2, s.level + 1) : s.id || s.level !== 2 ? Math.max(0, s.level - 1) : 0;
+    if (!up && s.level === 0 && s.id) s.id = null;
+    sheet.scrollTop = 0;
+    update();
+  };
+  let ty, top0;
+  sheet.addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; top0 = sheet.scrollTop; }, { passive: true });
+  sheet.addEventListener('touchend', (e) => { if (ty != null) swipe(e.changedTouches[0].clientY - ty, top0); ty = null; }, { passive: true });
   let y;
-  sheet.onpointerdown = (e) => {
-    y = e.clientY;
-  };
-  sheet.onpointerup = (e) => {
-    if (Math.abs(y - e.clientY) > 45 && !sheet.scrollTop) {
-      s.level = Math.min(2, Math.max(0, s.level + Math.sign(y - e.clientY)));
-      update();
-    }
-  };
+  sheet.onpointerdown = (e) => { if (e.pointerType === 'mouse') { y = e.clientY; top0 = sheet.scrollTop; } };
+  sheet.onpointerup = (e) => { if (e.pointerType === 'mouse' && y != null) swipe(e.clientY - y, top0); y = null; };
   update();
   const refresh = setInterval(() => {
     if (root.isConnected && !document.hidden && !s.fpForm) ctx.render();

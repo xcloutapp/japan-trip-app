@@ -697,3 +697,27 @@
   background: #eef3fb !important;
   font-weight: 900 !important;
 }
+/* Handle: always at the top of the panel, a grab bar you can see */
+.dx .dx-handle {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: auto;
+  min-height: 30px;
+  margin: 0 -16px;
+  width: calc(100% + 32px);
+  padding: 8px 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #526588 !important;
+  background: #fff;
+  border-radius: 24px 24px 0 0;
+}
+.dx-handle i {
+  display: block;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: #b9c4d6;
+  margin: 0 auto 4px;
+}

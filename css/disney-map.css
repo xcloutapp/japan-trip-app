@@ -721,3 +721,41 @@
   background: #b9c4d6;
   margin: 0 auto 4px;
 }
+/* Smallest panel: just the next stop */
+.dx-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+.dx-mini > button:first-child {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  min-height: 44px;
+}
+.dx-mini b {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #105ce5;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+}
+.dx-mini span {
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.dx-mini .primary {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px !important;
+  border-radius: 14px;
+  font-weight: 900;
+}

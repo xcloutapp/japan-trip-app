@@ -289,6 +289,15 @@ export async function mountExplorer(root, ctx, assets) {
     sheet.dataset.level = s.level;
     const handle = button('level', `<i></i>${s.level === 2 ? 'Swipe down or tap for the map' : ''}`, 'dx-handle');
     const whole = !selected && !isList && s.level === 2;
+    // Smallest: one line with the next stop, so most of the screen is map.
+    if (s.level === -1 && shown) {
+      const r = shown;
+      sheet.innerHTML = handle + `<div class="dx-mini"><button type="button" data-act="level0"><b>${seq.includes(r) ? seq.indexOf(r) + 1 : '★'}</b><span>${esc(r.x.t)}<small>${r.walk} min walk · ${waitText(r)}</small></span></button>${!r.x.st && !r.closed ? button('go', 'Go', 'primary') : ''}</div>`;
+      $('.dx-handle').ariaLabel = 'Show more';
+      $('.dx-alert').innerHTML = alert();
+      draw();
+      return;
+    }
     sheet.innerHTML =
       handle +
       (selected ? button('close', '×', 'dx-close') : '') +
@@ -490,7 +499,7 @@ export async function mountExplorer(root, ctx, assets) {
       s.id = null;
       s.level = 0;
     } else if (a === 'level') {
-      s.level = s.level === 2 ? 0 : s.level + 1;
+      s.level = s.level === 2 ? -1 : s.level + 1;
       sheet.scrollTop = 0;
     } else if (a === '2D' || a === '3D') s.tilt = a === '3D';
     else if (a === 'plus' || a === 'minus') zoom(a === 'plus' ? 1.35 : 1 / 1.35);
@@ -537,7 +546,7 @@ export async function mountExplorer(root, ctx, assets) {
         s.center = null;
       }
       s.id = a === 'go' && x.id !== next?.x.id ? x.id : null;
-      s.level = 0;
+      s.level = a === 'go' ? -1 : 0; // following the route: keep the map big
       s.tab = 'Our list';
       ctx.render();
       return;
@@ -592,8 +601,8 @@ export async function mountExplorer(root, ctx, assets) {
     if (dy > 0 && startTop > 2) return; // scrolling back up the list, not closing it
     if (dy < 0 && sheet.scrollTop + sheet.clientHeight < sheet.scrollHeight - 2 && s.level) return;
     const up = dy < 0;
-    s.level = up ? Math.min(2, s.level + 1) : s.id || s.level !== 2 ? Math.max(0, s.level - 1) : 0;
-    if (!up && s.level === 0 && s.id) s.id = null;
+    if (!up && s.id && s.level <= 0) s.id = null;
+    s.level = up ? Math.min(2, s.level + 1) : s.level === 2 && !s.id ? 0 : Math.max(-1, s.level - 1);
     sheet.scrollTop = 0;
     update();
   };

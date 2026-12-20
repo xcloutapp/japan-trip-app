@@ -7,6 +7,7 @@
 // Picks live in state/park <date>.p.<name>.<id>, next to the park planner's own fields.
 import * as S from './shared.js';
 import { PARKS, dayPlan, markItem, clock, waitLabel, toMin } from './park.js';
+import { readFp } from './disney-fastpass.js';
 
 /* ---------- photos: img/rides/<park>-<id>.jpg ---------- */
 // Photos Steve picked (13 Dec), credited to the site each came from.
@@ -266,7 +267,7 @@ function homeScreen(ctx, date, day, phase, top) {
         <b>Our list is in</b><span>${r.fit} ${r.fit === 1 ? 'thing fits' : 'things fit'} the day.${r.tied.length ? ' One tie to settle.' : ''}</span>
         <span class="dd-mini">${r.rows.slice(0, 3).map((x, i) => `<span><i style="background:${x.bg}">${i + 1}</i>${esc(x.name)}</span>`).join('')}</span>
         <span class="dd-go">See the whole list</span></a>
-      ${planCard(ctx, date)}
+      ${(() => { const plan = dayPlan(T, date, today()); return plan ? fastSteps(ctx, date, plan) + dayList(ctx, date, plan) : ''; })()}
       <p class="dd-note">On the morning of the ${nth(Number(date.slice(8)))} this turns live: next ride, the way there and fast pass reminders.</p>
       ${isGrownUp() ? `<button class="dd-btn ghost" type="button" data-dd-phase="${date}.pick">Parent: reopen picking</button>` : ''}`;
   } else if (phase === 'park') {
@@ -276,7 +277,7 @@ function homeScreen(ctx, date, day, phase, top) {
         <span class="dd-kicker dark">Next up · ${esc(clock(r.start))}</span><b>${esc(r.x.t)}</b>
         <span>${esc(nextLine(plan, r))}</span>
         <span class="dd-go">${MAP_PIN} Show me on the map</span></a>
-      <a class="dd-btn" href="#/park/${date}">The whole day plan</a>`
+      ${fastSteps(ctx, date, plan)}${dayList(ctx, date, plan)}`
       : `<a class="dd-big green" href="#/park/${date}"><b>All done!</b><span>Everything on our list is ticked off. Add more in the day plan.</span><span class="dd-go">Open the day plan</span></a>`;
   } else {
     body = '<div class="dd-card"><p class="dd-h">That was a good day.</p><p class="dd-sub">This Disney day is finished.</p></div>';
@@ -285,19 +286,55 @@ function homeScreen(ctx, date, day, phase, top) {
     ${phase !== 'pick' ? `<div class="dd-foot">${phase === 'list' ? `<a class="dd-link" href="#/disney/${date}.map">Park map</a>` : ''}<a class="dd-link" href="#/disney/${date}.list">Our picks</a></div>` : ''}</div>`;
 }
 
-// Before the day: the app's plan for the day, with when to buy each fast pass.
-function planCard(ctx, date) {
-  const { T, esc, today } = ctx;
-  const plan = dayPlan(T, date, today());
-  if (!plan) return '';
-  const opens = toMin(plan.day.open) || 540;
+// Where the plan has us at a given time.
+function whereAt(plan, t) {
+  const zones = PARKS[plan.day.park].zones;
   const rows = plan.rows.filter((r) => !r.late);
-  const fps = plan.items.filter((x) => x.fpBuy != null || (x.booked && x.xp)).sort((a, b) => (a.fpBuy ?? 0) - (b.fpBuy ?? 0));
-  return `<a class="dd-big green" href="#/disney/${date}.plan">
-      <span class="dd-kicker dark">Our plan for the day</span><b>${rows.length} of ${plan.rows.length} fit</b>
-      ${fps.length ? `<span class="dd-mini">${fps.map((x) => `<span><i style="background:#F08A24;color:#fff">🎟</i>${esc(x.t.replace(/^(Anna and Elsa's |Enchanted Tale of )/, ''))}: ${x.booked ? 'bought, ' + esc(clock(toMin(x.at))) : x.fpBuy <= opens ? 'buy at the gate' : 'buy ' + esc(clock(x.fpBuy))}</span>`).join('')}</span>` : ''}
-      <span class="dd-mini">${rows.slice(0, 4).map((r, i) => `<span><i>${i + 1}</i>${esc(clock(r.start))} ${esc(r.x.t)}</span>`).join('')}</span>
-      <span class="dd-go">See the whole day</span></a>`;
+  if (!rows.length || t < rows[0].start - (rows[0].walk || 0)) return 'just through the gate';
+  const r = rows.find((a) => t >= a.start - (a.walk || 0) && t < a.end) || rows.filter((a) => a.end <= t).pop() || rows[0];
+  const z = zones[r.x.z] ? zones[r.x.z][0].replace(/ \(.*\)/, '') : '';
+  return t >= r.start ? `in the queue for ${r.x.t}${z ? ' (' + z + ')' : ''}` : `walking to ${r.x.t}${z ? ' (' + z + ')' : ''}`;
+}
+
+// Step by step: when to buy each fast pass, where we'll be, and when we ride. Text only; opens and closes.
+function fastSteps(ctx, date, plan) {
+  const { esc } = ctx;
+  const opens = toMin(plan.day.open) || 540;
+  const fp = readFp(meta(date));
+  const zones = PARKS[plan.day.park].zones;
+  const list = plan.items
+    .filter((x) => x.fpBuy != null || (x.booked && x.xp && fp[x.id]))
+    .map((x) => ({ x, buy: x.fpBuy != null ? x.fpBuy : toMin(fp[x.id].b), got: !!(x.booked && fp[x.id]) }))
+    .sort((a, b) => a.buy - b.buy);
+  if (!list.length) return '';
+  const steps = list.map(({ x, buy, got }, i) => {
+    const ride = plan.rows.find((r) => r.x.id === x.id);
+    const z = zones[x.z] ? zones[x.z][0].replace(/ \(.*\)/, '') : '';
+    const name = esc(x.t);
+    const when = got ? `Bought ${esc(clock(buy))}` : buy <= opens ? `As soon as we are through the gate (${esc(clock(opens))})` : `From ${esc(clock(buy))}`;
+    return `<li><b>Step ${i + 1} · ${when}</b>
+      ${got ? '' : `<span>Where we'll be: ${esc(whereAt(plan, Math.max(buy, opens)))}.</span>
+      <span>Buy: ${name}. Tokyo Disney Resort app › Disney Premier Access. Tick all of our tickets and pick the earliest time. Then tap "I bought it" on our park map.</span>`}
+      <span>Ride: ${got && x.at ? `${esc(clock(toMin(x.at)))}${x.win ? '–' + esc(clock(toMin(x.win))) : ''}` : ride && !ride.late ? `about ${esc(clock(ride.start))}` : "doesn't fit in today's plan yet"}${z ? ', ' + esc(z) : ''}.</span></li>`;
+  }).join('');
+  return `<details class="dd-card dd-fpsteps"><summary>🎟 Fast passes: step by step</summary>
+    <ol>${steps}</ol>
+    <p class="dd-sub">You can buy them anywhere inside the park, in the app, once our tickets have been scanned at the gate. The next one opens 60 minutes after buying, or sooner if the last pass's time starts first. The 60 minutes counts per ticket, so one phone buying for everyone is best.</p></details>`;
+}
+
+// The whole day on the first screen: done (greyed), now, what's next, what won't fit.
+function dayList(ctx, date, plan) {
+  const { esc } = ctx;
+  const done = plan.items.filter((x) => x.st);
+  const rows = plan.rows.filter((r) => !r.late);
+  const late = plan.rows.filter((r) => r.late);
+  const tag = (x) => (x.booked && x.at ? ` <em>🎟 ${esc(clock(toMin(x.at)))}</em>` : x.fpBuy != null ? ' <em>🎟 fast pass</em>' : '');
+  return `<div class="dd-card dd-dayl"><p class="dd-h">Our whole day · ${done.length} of ${done.length + plan.rows.length} done</p>
+    ${done.map((x) => `<div class="dd-dr past${x.st === 'done' ? '' : ' skip'}"><i>${x.st === 'done' ? '✓' : '–'}</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}
+    <div class="dd-now">${plan.preview ? 'Plan starts ' + esc(clock(plan.now)) : 'Now ' + esc(clock(plan.now))}</div>
+    ${rows.map((r, i) => `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${esc(clock(r.start))}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span></a>`).join('')}
+    ${late.length ? `<p class="dd-sub">Won't fit today: ${late.map((r) => esc(r.x.t)).join(', ')}.</p>` : ''}
+    <a class="dd-btn" href="#/disney/${date}.plan">Open the whole day on the map</a></div>`;
 }
 
 const nth = (n) => `${n}${[11, 12, 13].includes(n % 100) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;

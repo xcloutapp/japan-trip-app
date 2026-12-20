@@ -267,6 +267,7 @@ function homeScreen(ctx, date, day, phase, top) {
         <b>Our list is in</b><span>${r.fit} ${r.fit === 1 ? 'thing fits' : 'things fit'} the day.${r.tied.length ? ' One tie to settle.' : ''}</span>
         <span class="dd-mini">${r.rows.slice(0, 3).map((x, i) => `<span><i style="background:${x.bg}">${i + 1}</i>${esc(x.name)}</span>`).join('')}</span>
         <span class="dd-go">See the whole list</span></a>
+      ${disneyApp(ctx)}
       ${(() => { const plan = dayPlan(T, date, today()); return plan ? fastSteps(ctx, date, plan) + dayList(ctx, date, plan) : ''; })()}
       <p class="dd-note">On the morning of the ${nth(Number(date.slice(8)))} this turns live: next ride, the way there and fast pass reminders.</p>
       ${isGrownUp() ? `<button class="dd-btn ghost" type="button" data-dd-phase="${date}.pick">Parent: reopen picking</button>` : ''}`;
@@ -284,6 +285,21 @@ function homeScreen(ctx, date, day, phase, top) {
   }
   return `<div class="dd">${hero(ctx, date, day, badge)}${top}<div class="dd-body">${body}</div>
     ${phase !== 'pick' ? `<div class="dd-foot">${phase === 'list' ? `<a class="dd-link" href="#/disney/${date}.map">Park map</a>` : ''}<a class="dd-link" href="#/disney/${date}.list">Our picks</a></div>` : ''}</div>`;
+}
+
+// Before the day: everyone gets the Tokyo Disney Resort app (fast passes are bought in it).
+export const DISNEY_APP = 'https://apps.apple.com/au/app/id1313147771';
+function disneyApp(ctx) {
+  const { T, esc } = ctx;
+  const got = S.apps().disney || {};
+  const me = S.me();
+  const left = people(T).filter((n) => !got[n]);
+  if (!left.length) return '';
+  return `<div class="dd-card dd-app"><p class="dd-h">📱 Tonight: get the Tokyo Disney Resort app</p>
+    <p class="dd-sub">Everyone: download it and make an account. It shows wait times and our tickets, and it's where we buy fast passes. A parent adds all 8 tickets to My Plan, so one phone can buy fast passes for everyone.</p>
+    <a class="dd-btn" href="${DISNEY_APP}" target="_blank" rel="noopener">Download from the App Store</a>
+    ${me ? `<button type="button" class="dd-btn ghost" data-app="disney|${esc(me)}">${got[me] ? '✓ I have it' : 'I have it'}</button>` : ''}
+    <p class="dd-sub">Still to get it: ${esc(andList(left))}.</p></div>`;
 }
 
 // Where the plan has us at a given time.
@@ -344,7 +360,7 @@ function dayList(ctx, date, plan) {
   const late = plan.rows.filter((r) => r.late);
   const tag = (x) => (x.booked && x.at ? ` <em>🎟 ${esc(clock(toMin(x.at)))}</em>` : x.fpBuy != null ? ' <em>🎟 fast pass</em>' : '');
   return `<div class="dd-card dd-dayl"><p class="dd-h">Our whole day · ${done.length} of ${done.length + plan.rows.length} done</p>
-    ${done.map((x) => `<div class="dd-dr past"><i>✓</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}
+    ${done.map((x) => `<a class="dd-dr past" href="#/disney/${date}.plan"><i>✓</i><span class="t"></span><span class="n">${esc(x.t)}</span></a>`).join('')}
     <div class="dd-now">${plan.preview ? 'Plan starts ' + esc(clock(plan.now)) : 'Now ' + esc(clock(plan.now))}</div>
     ${[...buys.map((b) => ({ at: Math.max(b.buy, plan.now), buy: b })), ...rows.map((r, i) => ({ at: r.start, r, i }))]
       .sort((a, b) => a.at - b.at || (a.buy ? -1 : 1))
@@ -352,7 +368,7 @@ function dayList(ctx, date, plan) {
         ? `<div class="dd-dr buy"><i>🎟</i><span class="t">${esc(clock(at))}</span><span class="n">Buy ${esc(buy.x.t)} fast pass<em>reminder 5 min before</em></span></div>`
         : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${esc(clock(r.start))}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span></a>`).join('')}
     ${late.length ? `<p class="dd-sub">Won't fit today: ${late.map((r) => esc(r.x.t)).join(', ')}.</p>` : ''}
-    ${skipped.length ? `<p class="dd-sub dd-skiph">Dropped from the plan</p>${skipped.map((x) => `<div class="dd-dr past skip"><i>–</i><span class="t"></span><span class="n">${esc(x.t)}</span></div>`).join('')}` : ''}
+    ${skipped.length ? `<p class="dd-sub dd-skiph">Dropped from the plan</p>${skipped.map((x) => `<a class="dd-dr past skip" href="#/disney/${date}.plan"><i>–</i><span class="t"></span><span class="n">${esc(x.t)}</span></a>`).join('')}` : ''}
     <a class="dd-btn" href="#/disney/${date}.plan">Open the whole day on the map</a></div>`;
 }
 

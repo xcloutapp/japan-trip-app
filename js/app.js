@@ -1715,7 +1715,7 @@ const APPS = [
   { id: 'cathay', name: 'Cathay Pacific', who: 'all', why: 'Check in and boarding passes for our flights.', search: 'Cathay Pacific' },
   { id: 'gmaps', name: 'Google Maps', who: 'all', why: 'Best for train times and walking directions in Japan.', search: 'Google Maps' },
   { id: 'translate', name: 'Google Translate', who: 'all', why: 'Point the camera at a sign or menu to read it in English.', search: 'Google Translate' },
-  { id: 'disney', name: 'Tokyo Disney Resort', who: 'all', why: 'Park tickets, wait times and ride passes at Disneyland and DisneySea.', search: 'Tokyo Disney Resort' },
+  { id: 'disney', name: 'Tokyo Disney Resort', who: 'all', why: 'Park tickets, wait times and fast passes at Disneyland and DisneySea.', link: 'https://apps.apple.com/au/app/id1313147771', linkText: 'Get it from the App Store' },
   { id: 'usj', name: 'Universal Studios Japan', who: 'parents', why: 'Book Super Nintendo World entry as soon as we are inside the park.', search: 'Universal Studios Japan' },
   { id: 'klook', name: 'Klook', who: 'parents', why: 'Where our Universal and Disney tickets were bought.', search: 'Klook' },
   { id: 'smartex', name: 'SmartEX', who: 'parents', why: 'Our bullet train bookings and seats.', search: 'SmartEX' }

@@ -183,7 +183,9 @@ export async function mountExplorer(root, ctx, assets) {
     dot(11, 'white');
     dot(8, fix ? '#156be6' : '#394867');
     const taken = [];
+    const at = {};
     for (const el of $('.dx-pins').children) {
+      if (el.dataset.lab) continue;
       const r = rows[+el.dataset.row],
         [px, py] = screen(r.pos.point);
       let left = px,
@@ -206,6 +208,13 @@ export async function mountExplorer(root, ctx, assets) {
       }
       taken.push([left, top]);
       el.style.transform = `translate(${left - 22}px,${top - 22}px)`;
+      at[el.dataset.row] = [left, top];
+    }
+    // Name labels (one tap on a pin) sit just above their pin.
+    for (const el of $('.dx-pins').querySelectorAll('[data-lab]')) {
+      const p = at[el.dataset.lab];
+      el.hidden = !p;
+      if (p) el.style.transform = `translate(${p[0]}px,${p[1] - 30}px) translate(-50%,-100%)`;
     }
   }
   function update() {
@@ -256,7 +265,11 @@ export async function mountExplorer(root, ctx, assets) {
         (r) =>
           `<button type="button" data-row="${r.i}" data-act="pin" aria-label="${esc(r.x.t)} · ${r.label}" class="${r.x.st ? 'complete' : priority[r.x.p] ? r.x.p : ''} ${shown === r ? 'focus' : ''}">${r.label}${r.x.booked ? ' ⚑' : ''}${seq.includes(r) ? `<i class="dx-n${r === next ? ' cur' : r.pin ? ' fp' : ''}">${seq.indexOf(r) + 1}</i>` : ''}</button>`,
       )
-      .join('');
+      .join('') +
+      visible
+        .filter((r) => s.labels?.includes(r.x.id))
+        .map((r) => `<div class="dx-lab" data-lab="${r.i}"><span>${esc(r.x.t)}</span><button type="button" data-act="labx" data-row="${r.i}" aria-label="Close">×</button></div>`)
+        .join('');
     const latest = Math.max(0, ...rows.filter((r) => r.current?.by === 'live feed').map((r) => r.current.at));
     $('.dx-bar small').textContent =
       notice ||
@@ -436,11 +449,21 @@ export async function mountExplorer(root, ctx, assets) {
   function zoom(factor) {
     s.scale = Math.max(0.4, Math.min(6, s.scale * factor));
   }
+  let lastTap = {};
   root.onclick = (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const a = el.dataset.act;
-    if (a === 'pin') {
+    if (a === 'pin' && el.closest('.dx-pins') && !(lastTap.row === el.dataset.row && Date.now() - lastTap.t < 450)) {
+      // One tap: just the name. A quick second tap opens the full panel.
+      lastTap = { row: el.dataset.row, t: Date.now() };
+      const id = rows[+el.dataset.row].x.id;
+      s.labels = [...(s.labels || []).filter((x) => x !== id), id];
+    } else if (a === 'labx') {
+      const id = rows[+el.dataset.row].x.id;
+      s.labels = (s.labels || []).filter((x) => x !== id);
+    } else if (a === 'pin') {
+      lastTap = {};
       const r = rows[+el.dataset.row];
       s.id = r.x.id;
       s.center = r.pos.point.slice();
@@ -596,19 +619,20 @@ export async function mountExplorer(root, ctx, assets) {
   };
   // Swipe the panel up or down. Touch events still arrive while the panel scrolls (iPhone cancels
   // pointer events then), so phones use those; a mouse uses pointer events.
-  const swipe = (dy, startTop) => {
+  const swipe = (dy, startTop, onHandle) => {
     if (Math.abs(dy) < 50) return;
-    if (dy > 0 && startTop > 2) return; // scrolling back up the list, not closing it
-    if (dy < 0 && sheet.scrollTop + sheet.clientHeight < sheet.scrollHeight - 2 && s.level) return;
+    // A swipe on the grab bar always works. In the list, a swipe down first scrolls back to the top.
+    if (!onHandle && dy > 0 && startTop > 2) return;
+    if (!onHandle && dy < 0 && sheet.scrollTop + sheet.clientHeight < sheet.scrollHeight - 2 && s.level) return;
     const up = dy < 0;
     if (!up && s.id && s.level <= 0) s.id = null;
     s.level = up ? Math.min(2, s.level + 1) : s.level === 2 && !s.id ? 0 : Math.max(-1, s.level - 1);
     sheet.scrollTop = 0;
     update();
   };
-  let ty, top0;
-  sheet.addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; top0 = sheet.scrollTop; }, { passive: true });
-  sheet.addEventListener('touchend', (e) => { if (ty != null) swipe(e.changedTouches[0].clientY - ty, top0); ty = null; }, { passive: true });
+  let ty, top0, grab;
+  sheet.addEventListener('touchstart', (e) => { ty = e.touches[0].clientY; top0 = sheet.scrollTop; grab = !!e.target.closest('.dx-handle'); }, { passive: true });
+  sheet.addEventListener('touchend', (e) => { if (ty != null) swipe(e.changedTouches[0].clientY - ty, top0, grab); ty = null; }, { passive: true });
   let y;
   sheet.onpointerdown = (e) => { if (e.pointerType === 'mouse') { y = e.clientY; top0 = sheet.scrollTop; } };
   sheet.onpointerup = (e) => { if (e.pointerType === 'mouse' && y != null) swipe(e.clientY - y, top0); y = null; };

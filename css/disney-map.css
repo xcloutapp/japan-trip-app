@@ -759,3 +759,39 @@
   border-radius: 14px;
   font-weight: 900;
 }
+/* One tap on a pin: its name, with a little x */
+.dx-lab {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 200px;
+  padding: 4px 2px 4px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #102140;
+  font-weight: 850;
+  font-size: 13px;
+  line-height: 1.2;
+  box-shadow: 0 3px 8px #10304d55;
+  white-space: normal;
+}
+.dx-lab[hidden] {
+  display: none;
+}
+.dx-pins .dx-lab button {
+  position: static;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  background: #eef1f6;
+  font-size: 16px;
+  transform: none !important;
+}

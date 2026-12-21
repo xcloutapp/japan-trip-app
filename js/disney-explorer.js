@@ -346,7 +346,8 @@ export async function mountExplorer(root, ctx, assets) {
       handle +
       (selected ? button('close', '×', 'dx-close') : '') +
       (whole ? wholeDay() : isList || !shown ? `<h2>${isList ? 'Shortest waits' : 'Nearby attractions'}</h2>` : selected ? card(shown) : upNext(shown)) +
-      (whole ? '' : s.level || !shown || isList
+      // Our list with a next stop: just Up next (Steve, 22 Dec); the list stays on All rides / Shortest waits.
+      (whole || (s.tab === 'Our list' && shown && !isList) ? '' : s.level || !shown || isList
         ? `<div class="dx-list"><small>Walk · Wait in minutes · ~ estimate · ? unknown</small>${rowList || (isList ? 'No fresh waits. Try All rides.' : 'No more rides here. Try All rides.')}</div>`
         : '');
     $('.dx-handle').ariaLabel = 'Change panel size';
@@ -376,10 +377,10 @@ export async function mountExplorer(root, ctx, assets) {
     const just = s.justDone && Date.now() - s.justDone.at < 180000 ? s.justDone : null;
     return `${just ? `<div class="dx-just"><span>✓ ${esc(just.t)} done</span>${button('undojust', 'Undo')}</div>` : ''}${fpForm() || fpStrip()}
  <div class="dx-up"><b class="dx-big">${seq.indexOf(r) + 1}</b><div><div class="dx-kicker">★ Next up · ${seq.indexOf(r) + 1} of ${seq.length} · <span class="${priority[x.p] ? x.p : ''}">${priority[x.p] || 'Unrated'}</span></div><h2>${esc(x.t)}</h2></div></div>
- <div class="dx-facts"><span>🚶 ${r.walk} min walk</span><span>⏱ ${waitText(r)}</span>${x.at ? `<span class="tk">${x.booked ? '🎟 fast pass ' : '⏰ at '}${esc(clock(toMin(x.at)))}${x.win ? '–' + esc(clock(toMin(x.win))) : ''}</span>` : ''}<span>✓ done by ~${clock(end)}</span></div>
+ <div class="dx-facts"><span>🚶 ${r.walk} min</span><span>⏱ ${x.xp ? 'fast pass' : x.k === 'show' ? 'show' : '~' + r.wait + ' min'}</span>${x.at ? `<span class="tk">${x.booked ? '🎟 ' : '⏰ '}${esc(clock(toMin(x.at)))}</span>` : ''}<span>✓ ~${clock(end)}</span></div>
  <div class="dx-actions">${button('go', 'Show the way', 'primary')}${button('done', '✓ Done')}</div>
  ${ideaCard()}
- <div class="dx-then"><small>Then</small><div>${seq.slice(1, 4).map((a) => `<button type="button" data-act="pin" data-row="${a.i}"><b class="${a.pin ? 'fp' : ''}">${seq.indexOf(a) + 1}</b>${esc(a.x.t)}${a.at != null ? ' · ' + clock(a.at) : ''}</button>`).join('')}${button('whole', '📋 Whole day', 'dx-wholechip')}</div></div>`;
+ <div class="dx-then"><small>Then</small><div>${seq.slice(1, 4).map((a) => `<button type="button" data-act="pin" data-row="${a.i}"><b class="${a.pin ? 'fp' : ''}">${seq.indexOf(a) + 1}</b><span>${esc(a.x.t)}</span><small>${a.pin && a.at != null ? clock(a.at) : `🚶${a.walk}m · ${a.x.xp ? '🎟' : a.x.k === 'show' ? '♫' : '~' + a.wait + 'm'}`}</small></button>`).join('')}${button('whole', '📋 Whole day', 'dx-wholechip')}</div></div>`;
   }
   function ideaCard() {
     if (!idea) return '';

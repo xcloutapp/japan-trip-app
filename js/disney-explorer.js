@@ -4,6 +4,7 @@ import * as S from './shared.js';
 import { catalog } from './disney-catalog.js';
 import { paths, recommend } from './disney-paths.js';
 import { paint } from './disney-art.js';
+import { toilets } from './disney-toilets.js';
 
 const priority = { must: 'Must Do', want: 'Really Like', maybe: 'If Time' };
 const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
@@ -87,6 +88,8 @@ export async function mountExplorer(root, ctx, assets) {
   const meta = S.park(date).m || {};
   const ordered = plan.rows.map((slot) => rows.find((r) => r.x.id === slot.x.id));
   const gate = net.nearest(net.project(assets.spot(park, { id: 'gate' })));
+  const loos = (toilets[park] || []).map(([area, where, ll], k) => ({ k, area, where, pos: net.nearest(net.project(ll)) }));
+  let nearLoos = [];
   const fallback =
     (!plan.preview &&
       meta.here &&
@@ -99,7 +102,7 @@ export async function mountExplorer(root, ctx, assets) {
     `<button type="button" class="${cls}" data-act="${action}">${text}</button>`;
   root.innerHTML = `<div class="dx-world"><canvas></canvas><div class="dx-pins"></div></div>
  <div class="dx-top"><div class="dx-bar"><a aria-label="Back" href="#/disney/${date}">‹</a><div><strong>${esc(plan.P.name)}</strong><small></small></div><a class="dx-chat" href="#/chat" aria-label="Messages">💬 Chat${ctx.unread && ctx.unread() ? `<b>${ctx.unread()}</b>` : ''}</a>${button('gps', '◎', 'dx-locate')}</div>
- <div class="dx-tabs"></div><div class="dx-alert"></div><div class="dx-tools"></div></div>
+ <div class="dx-tabs"></div><div class="dx-alert"></div><div class="dx-tools"></div><div class="dx-loos" hidden></div></div>
  <div class="dx-foot"><div class="dx-meta"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><a href="#/disney/${date}.classic">Classic map</a><a href="#/park/${date}">Day plan</a></div><section class="dx-sheet"></section></div>`;
   const $ = (q) => root.querySelector(q);
   const world = $('.dx-world'),
@@ -186,6 +189,12 @@ export async function mountExplorer(root, ctx, assets) {
     const at = {};
     for (const el of $('.dx-pins').children) {
       if (el.dataset.lab) continue;
+      if (el.dataset.loo) {
+        const l = loos[+el.dataset.loo],
+          [px, py] = screen(l.pos.point);
+        el.style.transform = `translate(${px - 19}px,${py - 19}px)`;
+        continue;
+      }
       const r = rows[+el.dataset.row],
         [px, py] = screen(r.pos.point);
       let left = px,
@@ -250,6 +259,15 @@ export async function mountExplorer(root, ctx, assets) {
     for (let k = 0; k < Math.min(2, seq.length - 1); k++) trail.push(net.from(seq[k].pos.index).line(seq[k + 1].pos.index));
     if (!s.center) s.center = (fix || shown?.pos.point || gate.point).slice();
     route = shown && !shown.x.st && !shown.closed ? start.line(shown.pos.index) : null;
+    // Toilets: the 3 nearest by walking; tapping one leads the path there.
+    nearLoos = s.loo
+      ? loos
+          .map((l) => ({ ...l, walk: Math.max(1, Math.ceil((start.dist[l.pos.index] + (fix ? here.distance : 0)) / 65)) }))
+          .sort((a, b) => a.walk - b.walk)
+          .slice(0, 3)
+      : [];
+    const looGo = nearLoos.find((l) => l.k === s.looGo);
+    if (looGo) route = start.line(looGo.pos.index);
     if (fix && route && here.distance < 15) route.unshift(fix);
     const active = rows.filter((r) => !r.x.st && !r.closed && r.current?.m !== 999);
     const visible =
@@ -269,7 +287,19 @@ export async function mountExplorer(root, ctx, assets) {
       visible
         .filter((r) => s.labels?.includes(r.x.id))
         .map((r) => `<div class="dx-lab" data-lab="${r.i}"><span>${esc(r.x.t)}</span><button type="button" data-act="labx" data-row="${r.i}" aria-label="Close">×</button></div>`)
-        .join('');
+        .join('') +
+      nearLoos.map((l) => `<button type="button" class="dx-loo${l.k === s.looGo ? ' on' : ''}" data-act="loo" data-loo="${l.k}" aria-label="Toilet, ${l.walk} min walk">🚻</button>`).join('');
+    const looCard = $('.dx-loos');
+    looCard.hidden = !s.loo;
+    looCard.innerHTML = s.loo
+      ? `<div class="dx-looh"><b>🚻 Nearest toilets</b>${button('loox', '×', 'dx-loox')}</div>` +
+        (nearLoos.length
+          ? nearLoos
+              .filter((l) => s.looGo == null || l.k === s.looGo)
+              .map((l) => `<button type="button" class="${l.k === s.looGo ? 'on' : ''}" data-act="loo" data-loo="${l.k}"><span>${esc(l.area)}: ${esc(l.where)}</span><b>🚶${l.walk}m</b></button>`)
+              .join('') + (s.looGo == null ? '<small>Tap one for the path. Spots are approximate: look for the sign.</small>' : `<small>${button('loo', 'Show all 3 again', 'dx-looback').replace('data-act="loo"', `data-act="loo" data-loo="${s.looGo}"`)}</small>`)
+          : '<small>No toilet list for this park yet.</small>')
+      : '';
     const latest = Math.max(0, ...rows.filter((r) => r.current?.by === 'live feed').map((r) => r.current.at));
     $('.dx-bar small').textContent =
       notice ||
@@ -281,6 +311,7 @@ export async function mountExplorer(root, ctx, assets) {
       .map((t) => button(t, t, t === s.tab ? 'on' : ''))
       .join('');
     $('.dx-tools').innerHTML =
+      button('looon', '🚻', s.loo ? 'on' : '') +
       button('2D', '2D', s.tilt ? '' : 'on') +
       button('3D', '3D', s.tilt ? 'on' : '') +
       button('minus', '−') +
@@ -472,6 +503,16 @@ export async function mountExplorer(root, ctx, assets) {
       lastTap = { row: el.dataset.row, t: Date.now() };
       const id = rows[+el.dataset.row].x.id;
       s.labels = [...(s.labels || []).filter((x) => x !== id), id];
+    } else if (a === 'looon' || a === 'loox') {
+      s.loo = a === 'looon' ? !s.loo : false;
+      s.looGo = null;
+    } else if (a === 'loo') {
+      const k = +el.dataset.loo;
+      s.looGo = s.looGo === k ? null : k;
+      if (s.looGo != null) {
+        s.center = loos[k].pos.point.slice();
+        s.level = -1;
+      }
     } else if (a === 'labx') {
       const id = rows[+el.dataset.row].x.id;
       s.labels = (s.labels || []).filter((x) => x !== id);

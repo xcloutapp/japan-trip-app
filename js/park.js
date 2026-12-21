@@ -198,7 +198,10 @@ function withFast(T, date, items) {
   const opens = toMin(day.open) || 540;
   const fp = fastPlan(day.park, items, S.park(date).m || {}, opens);
   const buy = new Map(fp.plan.filter((r) => !r.got && r.buyAt != null).map((r) => [r.x.id, r.buyAt]));
-  return items.map((x) => (buy.has(x.id) && !x.booked && !x.st ? { ...x, xp: true, at: '', win: '', from: hhmm(buy.get(x.id) + 60), fpBuy: buy.get(x.id) } : x));
+  const got = new Set(fp.plan.filter((r) => r.got).map((r) => r.x.id));
+  return items.map((x) => (buy.has(x.id) && !x.booked && !x.st ? { ...x, xp: true, at: '', win: '', from: hhmm(buy.get(x.id) + 60), fpBuy: buy.get(x.id) }
+    // A fast pass time guessed before the day (not bought yet): drop it, so the ride is just on our list.
+    : x.xp && !x.booked && !got.has(x.id) ? { ...x, xp: false, at: '', win: '' } : x));
 }
 
 // Live waits from the parks' feed (js/live.js), per date. A wait someone typed in more recently wins.

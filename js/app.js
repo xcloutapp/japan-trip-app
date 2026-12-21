@@ -1235,7 +1235,7 @@ function chatName(key) {
   const named = [...S.messages(key)].reverse().find((m) => m.group);
   if (named) return named.group;
   if (chatNames.get(key)) return chatNames.get(key);
-  return andList(chatPeople(key).filter((n) => n !== S.me()));
+  return andList(chatPeople(key).filter((n) => n !== S.me())) || 'Claude (park alerts)';
 }
 const textOf = (m) => (m.chat ? (m.body ?? '') : m.text);
 const seenStore = (key) => (key ? `seen@${key}` : 'seen');
@@ -1260,6 +1260,7 @@ const initialsOf = (n) => { const p = T.travellers.find((x) => x.name === n); co
 function avatar(key, size = 52) {
   if (!key || key === 'family') return `<span class="im-av fam" style="--s:${size}px" aria-hidden="true">👨‍👩‍👧‍👦</span>`;
   const others = chatPeople(key).filter((n) => n !== S.me());
+ if (!others.length) return `<span class="im-av fam" style="--s:${size}px" aria-hidden="true">🤖</span>`;
   if (others.length === 1) return `<span class="im-av" style="--s:${size}px;background:${nameColour(others[0])}" aria-hidden="true">${esc(initialsOf(others[0]))}</span>`;
   return `<span class="im-av grp" style="--s:${size}px" aria-hidden="true">${others.slice(0, 2).map((n) => `<i style="background:${nameColour(n)}">${esc(initialsOf(n))}</i>`).join('')}</span>`;
 }
@@ -1296,7 +1297,8 @@ function chat(arg) {
   if (arg === 'new') return newChat();
   const key = arg === 'family' ? null : arg;
   const people = key ? chatPeople(key) : NAMES();
-  if (key && (!people.includes(me) || people.length < 2)) return inbox();
+  // A one-person chat only holds alerts Claude sends to that person (like "Frozen is running again").
+  if (key && (!people.includes(me) || (people.length < 2 && !S.messages(key).length))) return inbox();
   const list = S.messages(key).slice(-200);
   if (list.length) { try { localStorage.setItem(seenStore(key), String(Math.max(seen(key), list[list.length - 1].at))); } catch { /* ignore */ } S.markSeen(me, list[list.length - 1].at, key); }
   const lastMine = [...list].reverse().find((m) => m.from === me);

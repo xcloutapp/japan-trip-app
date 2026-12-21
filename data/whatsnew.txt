@@ -1,2 +1,2 @@
-Disney Day: Chat button at the top, and a Disney Day button in Messages to jump back.
+Messages: Claude's park alerts open in their own chat.
 Fix: the bottom bar no longer gets stuck halfway up the screen after typing or coming back to the app.

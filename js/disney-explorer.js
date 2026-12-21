@@ -98,7 +98,7 @@ export async function mountExplorer(root, ctx, assets) {
   const button = (action, text, cls = '') =>
     `<button type="button" class="${cls}" data-act="${action}">${text}</button>`;
   root.innerHTML = `<div class="dx-world"><canvas></canvas><div class="dx-pins"></div></div>
- <div class="dx-top"><div class="dx-bar"><a aria-label="Back" href="#/disney/${date}">‹</a><div><strong>${esc(plan.P.name)}</strong><small></small></div>${button('gps', '◎', 'dx-locate')}</div>
+ <div class="dx-top"><div class="dx-bar"><a aria-label="Back" href="#/disney/${date}">‹</a><div><strong>${esc(plan.P.name)}</strong><small></small></div><a class="dx-chat" href="#/chat" aria-label="Messages">💬 Chat${ctx.unread && ctx.unread() ? `<b>${ctx.unread()}</b>` : ''}</a>${button('gps', '◎', 'dx-locate')}</div>
  <div class="dx-tabs"></div><div class="dx-alert"></div><div class="dx-tools"></div></div>
  <div class="dx-foot"><div class="dx-meta"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a><a href="#/disney/${date}.classic">Classic map</a><a href="#/park/${date}">Day plan</a></div><section class="dx-sheet"></section></div>`;
   const $ = (q) => root.querySelector(q);

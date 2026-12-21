@@ -1095,3 +1095,20 @@
   font-weight: 900;
   font-size: 12.5px;
 }
+.dx-dayw .dx-go {
+  flex: none;
+  min-width: 44px;
+  height: 40px;
+  margin-left: 4px;
+  border-radius: 12px !important;
+  background: #1856c7 !important;
+  color: #fff !important;
+  font-weight: 900;
+  font-size: 14px;
+}
+.dd-dr .w {
+  flex: none;
+  font-weight: 900;
+  font-size: 13px;
+  color: #44546c;
+}

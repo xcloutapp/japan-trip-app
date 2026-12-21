@@ -355,13 +355,15 @@ export async function mountExplorer(root, ctx, assets) {
     return `<div class="dx-idea"><p>💡 <b>Better idea:</b> ${esc(idea.r.x.t)} is ${esc(idea.why)}</p><div>${button('swap', 'Swap it in', 'y')}${button('nope', 'Keep our plan')}</div></div>`.replace(/data-act="(swap|nope)"/g, `data-act="$1" data-row="${idea.r.i}"`);
   }
   function fpSection() {
-    if (!fast.plan.length) return '';
+    if (!fast.plan.length && !fast.others.length) return '';
+    const waitOf = (a) => { const r = rows.find((o) => o.x.id === a.x.id); return r && r.current && r.current.m < 900 ? r.current.m : null; };
+    const options = [...fast.others].sort((a, b) => (waitOf(b) ?? -1) - (waitOf(a) ?? -1));
     const people = (T.travellers || []).length || 1;
     const total = fast.plan.reduce((a, r) => a + r.price, 0) * people;
-    return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small>Buy in the Tokyo Disney Resort app once we're inside (one phone can buy for everyone whose ticket is in its My Plan). Pick the earliest return time offered: the next one usually only unlocks once we're at the last one's ride (its return time starts). It counts per ticket, so buying on more phones doesn't speed it up. Bought a different one, or at a different time? Tap it below and put in the times the app gave you; the day re-plans.</small>
+    return `<div class="dx-fps"><h3>🎟 Fast passes</h3><small><b>Our rule today:</b> a ride on our list with a wait over 30 min → think about a fast pass; under 30, we queue.</small><br><small>Buy in the Disney app (one phone can buy for everyone). Pick the earliest return time. The next one usually unlocks once we're at the last one's ride. When we buy one, tap it below and put in the time the app gave us; the day plans around it.</small> <a class="dx-tdr" href="${TDR_APP}" target="_blank" rel="noopener">📱 Open the Disney app</a>
  ${fast.plan.map((r, i) => `<div class="dx-fpc${r.got ? ' got' : ''}"><b class="dx-fpn">${r.got ? '✓' : i + 1}</b><div><p><b>${esc(r.x.t)}</b> <span>${yen(r.price)} each</span></p>${r.got ? `<small>Got it: ${esc(clock(toMin(r.got.a)))}${r.x.win ? ' – ' + esc(clock(toMin(r.x.win))) : ''}. Bought ${esc(clock(toMin(r.got.b)))}.</small>${button('fpundo', 'Change')}` : `<small>${esc(r.why)}</small><small class="when">Buy ${esc(whenText(r, opens))}</small><a class="dx-tdr" href="${TDR_APP}" target="_blank" rel="noopener">📱 Open the Disney app</a>${button('fpbuy', 'I bought it', 'fpb')}`}</div></div>`.replace(/data-act="(fpbuy|fpundo)"/, `data-act="$1" data-id="${esc(r.x.id)}"`)).join('')}
- <small>${fast.plan.length} passes × ${people} people ≈ <b>${yen(total)}</b>.</small>
- ${fast.others.length ? `<p class="dx-fpo"><b>Bought a different one?</b> ${fast.others.map((r) => button('fpbuy', `${esc(r.x.t.replace(/ \(.*\)/, ''))} ${yen(r.price)}`).replace('data-act="fpbuy"', `data-act="fpbuy" data-id="${esc(r.x.id)}"`)).join('')}</p>` : ''}</div>`;
+ ${fast.plan.length ? `<small>${fast.plan.length} bought × ${people} people ≈ <b>${yen(total)}</b>.</small>` : ''}
+ ${options.length ? `<p class="dx-fpo"><b>We bought one for:</b> ${options.map((r) => button('fpbuy', `${esc(r.x.t.replace(/ \(.*\)/, ''))}${waitOf(r) != null ? ` · ${waitOf(r)} min now` : ''} · ${yen(r.price)}`).replace('data-act="fpbuy"', `data-act="fpbuy" data-id="${esc(r.x.id)}"`)).join('')}</p>` : ''}</div>`;
   }
   function fpForm() {
     const r = fast.plan.find((a) => a.x.id === s.fpForm) || fast.others.find((a) => a.x.id === s.fpForm);
@@ -379,11 +381,11 @@ export async function mountExplorer(root, ctx, assets) {
     const slot = (r) => plan.rows.find((a) => a.x.id === r.x.id);
     const fpTag = (r) => {
       if (r.x.booked && r.at != null) return `<em>🎟 ${clock(r.at)}${r.x.win ? '–' + esc(clock(toMin(r.x.win))) : ''}</em>`;
-      const f = fast.plan.find((a) => a.x.id === r.x.id && !a.got);
-      return f ? `<em>🎟 buy ${f.buyAt != null && f.buyAt > opens ? clock(f.buyAt) : 'first'}</em>` : '';
+      const f = fast.others.find((a) => a.x.id === r.x.id);
+      return f && r.current && r.current.m > 30 && r.current.m < 900 ? `<em>🎟 over 30 min: fast pass?</em>` : '';
     };
     const row = (r, n, cls = '') =>
-      `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' || cls === 'late' ? '' : slot(r) ? clock(r === next ? Math.max(plan.now + r.walk, r.at ?? 0) : slot(r).start) : ''}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
+      `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' ? '' : r.pin && r.at != null ? clock(r.at) : `🚶${r.walk}m`}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
     return `${fpForm()}${own.hand ? `<p class="dx-own">You've set the order with ▲▼. Fast passes, skips and closed rides still sort themselves. ${button('replan', '🔄 Let the app plan the day')}</p>` : handNext ? `<p class="dx-own">${esc(handNext.t)} was picked by hand to go next. The rest of the day plans itself. ${button('replan', '🔄 Let the app choose next')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
  ${fpSection()}
  ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
@@ -393,7 +395,7 @@ export async function mountExplorer(root, ctx, assets) {
    const items = [...buys, ...seq.map((r, i) => ({ at: slot(r) ? slot(r).start : Infinity, r, i }))].sort((p, q) => p.at - q.at || (p.a ? -1 : 1));
    return items.map(({ at, a, r, i }) => a
      ? `<div class="dx-buy"><b>🎟</b><span class="t">${clock(at)}</span><span class="nm">Buy ${esc(a.x.t)} fast pass<small>Reminder 5 min before</small></span></div>`
-     : (r.pin ? row(r, i + 1, r === next ? 'next' : '') : `<div class="dx-dayw${s.moved === r.i ? ' moved' : ''}">${row(r, i + 1, r === next ? 'next' : '')}<span class="dx-mv">${button('mvup', '▲', 'up').replace('data-act="mvup"', `data-act="mvup" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} earlier"`)}${button('mvdn', '▼', 'dn').replace('data-act="mvdn"', `data-act="mvdn" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} later"`)}</span></div>`) + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>';
+     : (r.pin ? row(r, i + 1, r === next ? 'next' : '') : `<div class="dx-dayw${s.moved === r.i ? ' moved' : ''}">${row(r, i + 1, r === next ? 'next' : '')}${button('goto', 'Go', 'dx-go').replace('data-act="goto"', `data-act="goto" data-row="${r.i}" aria-label="Go to ${esc(r.x.t)}"`)}<span class="dx-mv">${button('mvup', '▲', 'up').replace('data-act="mvup"', `data-act="mvup" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} earlier"`)}${button('mvdn', '▼', 'dn').replace('data-act="mvdn"', `data-act="mvdn" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} later"`)}</span></div>`) + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>';
  })()}
  ${later.length ? `<div class="dx-sec">Won't fit today (tap to look)</div>${later.map((r) => row(r, '–', 'late')).join('')}` : ''}
  ${dropped.length ? `<div class="dx-sec">Dropped from the plan</div>${dropped.map((r) => row(r, '–', 'past')).join('')}` : ''}
@@ -487,6 +489,16 @@ export async function mountExplorer(root, ctx, assets) {
     } else if (a === 'replan') {
       S.setParkMeta(date, 'order', '');
       s.target = null;
+      ctx.render();
+      return;
+    } else if (a === 'goto') {
+      // Go to this ride now: it becomes next and the path leads there.
+      const r = rows[+el.dataset.row];
+      s.target = r.x.id;
+      if (r.planned && !r.pin) setNext(date, r.x.id);
+      s.id = null;
+      s.level = -1;
+      s.center = null;
       ctx.render();
       return;
     } else if (a === 'mvup' || a === 'mvdn') {

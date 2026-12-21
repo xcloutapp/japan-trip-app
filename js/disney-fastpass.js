@@ -13,7 +13,7 @@ export const DPA = {
 // These sell out first, so they come first whatever the queues say.
 const FIRST = { frozen: 'Sells out first, so buy it as soon as we are through the gate.', beast: 'Sells out first, so buy it as soon as we are through the gate.' };
 const WEIGHT = { must: 3, want: 2, maybe: 1 };
-const HOW_MANY = 3;
+const HOW_MANY = 0; // 22 Dec (Steve): no set passes to buy; we buy when a ride's wait is over 30 min
 
 export const readFp = (meta) => { try { return JSON.parse(meta.fp || '{}') || {}; } catch { return {}; } };
 

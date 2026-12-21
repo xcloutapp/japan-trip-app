@@ -236,7 +236,7 @@ function hero(ctx, date, day, badge) {
   const { esc, fmt } = ctx;
   const pic = day.park === 'tds' ? 'img/places/p-disneysea.jpg' : 'img/places/p-disneyland.jpg';
   return `<div class="dd-hero"><img src="${pic}" alt="">
-    <div class="dd-hero-bar"><a class="dd-pill white" href="#/home">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>'}Japan app</a>${badge ? `<span class="dd-pill yellow">${esc(badge)}</span>` : ''}</div>
+    <div class="dd-hero-bar"><a class="dd-pill white" href="#/home">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>'}Japan app</a><a class="dd-pill white dd-msgs" href="#/chat" aria-label="Messages">💬 Chat${ctx.unread && ctx.unread() ? ` <b>${ctx.unread()}</b>` : ''}</a>${badge ? `<span class="dd-pill yellow">${esc(badge)}</span>` : ''}</div>
     <div class="dd-hero-t"><p>${esc(fmt(date))} · ${esc(PARKS[day.park].name)}</p><h1>Disney Day</h1></div></div>`;
 }
 

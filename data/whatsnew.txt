@@ -1,1 +1,1 @@
-Disney map: Chat button at the top.
+Disney Day: move rides up and down the day with ▲▼; your order sticks.

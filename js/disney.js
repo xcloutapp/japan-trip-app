@@ -6,7 +6,7 @@
 // Finished steps get out of the way; a small "Our picks" link keeps them reachable.
 // Picks live in state/park <date>.p.<name>.<id>, next to the park planner's own fields.
 import * as S from './shared.js';
-import { PARKS, dayPlan, markItem, clock, waitLabel, toMin } from './park.js';
+import { PARKS, dayPlan, markItem, clock, waitLabel, toMin, setNext } from './park.js';
 import { readFp, TDR_APP as DISNEY_APP } from './disney-fastpass.js';
 
 /* ---------- photos: img/rides/<park>-<id>.jpg ---------- */
@@ -320,7 +320,7 @@ function fastSteps(ctx, date, plan) {
   }).join('');
   return `<details class="dd-card dd-fpsteps"><summary>🎟 Fast passes: step by step</summary>
     <ol>${steps}</ol>
-    <p class="dd-sub">You can buy them anywhere inside the park, in the app, once our tickets have been scanned at the gate. The next one opens 60 minutes after buying, or sooner if the last pass's time starts first. The 60 minutes counts per ticket, so one phone buying for everyone is best.</p></details>`;
+    <p class="dd-sub">You can buy them anywhere inside the park, in the app, once our tickets have been scanned at the gate. The next one usually only opens once we're at the last one's ride (its return time starts), so the times here move as we go. Bought a different one? Tap "I bought it" on the park map's whole day and put in the times; the plan follows.</p></details>`;
 }
 
 // Fast passes still to buy, with the time we can buy each one.
@@ -829,9 +829,7 @@ function mapTap(d, ctx) {
   if (d.ddDone) { markItem(ctx.T, date, d.ddDone, 'done'); map.sel = ''; map.toNext = true; ctx.render(); return true; }
   if (d.ddSkip) { markItem(ctx.T, date, d.ddSkip, 'skip'); map.sel = ''; map.toNext = true; ctx.render(); return true; }
   if (d.ddNext) {
-    const plan = dayPlan(ctx.T, date, ctx.today());
-    const ids = plan.rows.filter((r) => !r.pin).map((r) => r.x.id);
-    S.setParkMeta(date, 'order', JSON.stringify([d.ddNext, ...ids.filter((i) => i !== d.ddNext)]));
+    setNext(date, d.ddNext);
     map.sel = '';
     map.toNext = true;
     ctx.render();

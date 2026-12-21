@@ -1080,3 +1080,18 @@
   font-weight: 900;
   border: 1.5px solid #c9d3e3 !important;
 }
+.dx-fpo {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.dx-fpo button {
+  margin: 5px 6px 0 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 17px !important;
+  background: #fff !important;
+  border: 2px solid #f08a24 !important;
+  color: #7a3f06 !important;
+  font-weight: 900;
+  font-size: 12.5px;
+}

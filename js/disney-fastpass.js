@@ -1,8 +1,9 @@
 // Fast pass plan (Disney Premier Access) for a Disney day: which passes to buy, in what order, and when.
 // Prices are per person, from the Tokyo Disney Resort site and guides (checked 19 Dec 2026).
 // Rules: buy in the Tokyo Disney Resort app once inside the park (one phone can buy for everyone whose
-// ticket is in its "My Plan"). The next pass unlocks 60 minutes after buying, or when the last pass's
-// return time starts, whichever comes first.
+// ticket is in its "My Plan"). The rule says the next pass unlocks 60 minutes after buying or when the
+// last pass's return time starts, but at DisneySea on 21 Dec it only unlocked once we were at the ride
+// (its return time), so the plan expects the next one when the last return time starts.
 import { toMin, clock } from './park.js';
 
 export const DPA = {
@@ -36,9 +37,8 @@ export function fastPlan(park, items, meta, opens) {
     if (r.got) { r.buyAt = toMin(r.got.b); last = r; return; }
     if (!last) r.buyAt = i === 0 ? opens : null;
     else {
-      const b = last.got ? toMin(last.got.b) : last.buyAt;
-      const start = last.got ? toMin(last.got.a) : null;
-      r.buyAt = b == null ? null : Math.min(b + 60, start ?? Infinity);
+      // When the last one's return time starts (a bought pass: the time the app gave us; a planned one: about an hour after buying).
+      r.buyAt = last.got ? toMin(last.got.a) : last.buyAt == null ? null : last.buyAt + 60;
     }
     last = r;
     r.why = FIRST[r.key] || `Long queue: usually up to ${peak(r.x)} min. ${r.x.p === 'must' ? 'A must do.' : 'On our list.'}`;

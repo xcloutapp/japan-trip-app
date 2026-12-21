@@ -1,2 +1,2 @@
-Disney Day: the day re-plans itself after fast passes, skips and closed rides.
+Disney Day: Chat button at the top, and a Disney Day button in Messages to jump back.
 Fix: the bottom bar no longer gets stuck halfway up the screen after typing or coming back to the app.

@@ -2017,7 +2017,7 @@ const mapCtx = () => ({ T, I, esc, fmt, header, hotelFor });
 // separate "Park day planner" card only shows on other park days (Universal).
 const parkEntry = (d) => (disneyDays(T).includes(d) ? '' : parkCard({ T, I, esc }, d));
 const daysCtx = () => ({ T, I, esc, fmt, header, hotelFor, journeyCard, placeCard, today, dayStory, disneyTile: (d) => disneyTile({ T, esc, today, date: d }), ideasBlock: (d) => dayIdeas(ideasCtx(), d), parkCard: parkEntry });
-const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp });
+const disneyCtx = () => ({ get T() { return T; }, esc, fmt, today, render, isGrownUp, unread });
 const parkCtx = () => ({ get T() { return T; }, esc, fmt, today, render });
 const tixCtx = () => ({ get T() { return T; }, S, esc, fmt, parse, iso, today, header, render, isGrownUp, shrink, sealBlob, openSealed, zoom, addSaveButton, flash, andList });
 const ideasCtx = () => ({ T, I, esc, fmt, header, hotelFor, today, render, zoom });
@@ -2075,8 +2075,12 @@ function render() {
   const [backTo, backLabel] = backFor(name, arg);
   const fab = ['home', 'chat', 'shout', 'diary', 'dinner', 'plans', 'tickets', 'ideas'].includes(name) || !backTo ? '' : `<a class="back-fab" href="${backTo}">${I.back()} ${backLabel}</a>`;
   const full = name === 'disney'; // Disney Day is a little app of its own: no tabs, its own back button
+  // On a Disney day, Messages has a button straight back to where we were in Disney Day.
+  if (full) { try { sessionStorage.setItem('dd-last', location.hash); } catch { /* private mode */ } }
+  let ddBack = '';
+  try { const h = sessionStorage.getItem('dd-last') || ''; if (name === 'chat' && h.startsWith(`#/disney/${today()}`)) ddBack = `<a class="back-fab dd-ret" href="${esc(h)}">🏰 Disney Day</a>`; } catch { /* private mode */ }
   document.documentElement.classList.toggle('dd-mode', full);
-  app.innerHTML = full ? view : fab + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
+  app.innerHTML = full ? view : fab + ddBack + view + `<div class="tabbar"><nav aria-label="Main">${TABS.map((t) => `<a href="#/${t.id}"${current === t ? ' aria-current="page"' : ''}>${t.icon}${t.label}${t.id === 'chat' && unread() && name !== 'chat' ? `<b class="tab-dot">${unread()}</b>` : ''}</a>`).join('')}</nav></div>`;
   document.title = name === 'home' ? 'Japan 2026' : `${(app.querySelector('h1') || {}).textContent || 'Japan 2026'} · Japan 2026`;
   hydrate();
   hydrateTix();

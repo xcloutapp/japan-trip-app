@@ -1185,3 +1185,44 @@
   background: #eef1f6;
   font-weight: 800;
 }
+
+/* 22 Dec: walk / wait / done by in one box on one line; Then stops run down the panel */
+.dx-facts {
+  flex-wrap: nowrap;
+  gap: 0;
+  background: #eef3fb;
+  border-radius: 14px;
+  padding: 2px 4px;
+}
+.dx-facts span {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+  background: none;
+  border-radius: 0;
+  padding: 6px 4px;
+}
+.dx-facts span + span {
+  border-left: 2px solid #d5deeb;
+}
+.dx-then div {
+  flex-direction: column;
+  overflow: visible;
+}
+.dx-then div button {
+  max-width: none;
+  width: 100%;
+}
+.dx-then div button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.dx-then div button small {
+  flex: none;
+  color: #56657c;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}

@@ -1021,3 +1021,32 @@
   margin-top: 0;
   flex: none;
 }
+/* Messages from the map */
+.dx-bar .dx-chat {
+  flex: none;
+  width: auto;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  margin-right: 6px;
+  padding: 0 12px;
+  border-radius: 19px;
+  background: #102140;
+  color: #fff !important;
+  font-weight: 900;
+  font-size: 14px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.dx-chat b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #e8473c;
+  font-size: 11px;
+}

@@ -340,11 +340,28 @@ function smartOrder(P, day, items, waits, now, here, factor) {
 // Disney days: a ride picked by hand ("Go here next", "Swap it in") only sets what's next.
 // Everything after it is planned fresh each time, so fast passes, skips and closed rides re-order the day.
 // Other parks keep a whole order dragged by hand.
-function useOrder(day, saved, auto) {
-  if (!saved.length) return auto();
-  if (day.park !== 'tds' && day.park !== 'tdl') return saved;
-  const rest = auto();
-  return [saved[0], ...rest.filter((id) => id !== saved[0])];
+// meta.order is either an array (Go here next: only its first ride counts on Disney days) or
+// { hand: [ids] }: a whole order the family set by moving rides up and down. A hand order sticks;
+// rides it doesn't mention (new ones) go after it, and done, skipped, closed and fast pass rides still sort themselves.
+export function readOrder(meta) {
+  try {
+    const v = meta && meta.order ? JSON.parse(meta.order) : null;
+    if (Array.isArray(v)) return { next: v[0] || null, hand: null, raw: v };
+    if (v && Array.isArray(v.hand)) return { next: null, hand: v.hand, raw: v.hand };
+  } catch { /* fall through */ }
+  return { next: null, hand: null, raw: [] };
+}
+export function setNext(date, id) {
+  const o = readOrder(S.park(date).m || {});
+  S.setParkMeta(date, 'order', JSON.stringify(o.hand ? { hand: [id, ...o.hand.filter((i) => i !== id)] } : [id]));
+}
+export function setHand(date, ids) { S.setParkMeta(date, 'order', JSON.stringify({ hand: ids })); }
+function useOrder(day, meta, auto) {
+  const o = readOrder(meta);
+  if (day.park !== 'tds' && day.park !== 'tdl') return o.raw.length ? o.raw : auto();
+  if (o.hand) { const rest = auto(); return Object.assign([...o.hand, ...rest.filter((id) => !o.hand.includes(id))], { strict: true }); }
+  if (o.next) { const rest = auto(); return [o.next, ...rest.filter((id) => id !== o.next)]; }
+  return auto();
 }
 
 // Times for the list in our order. Things with a set time stay pinned at that time;
@@ -381,6 +398,7 @@ function planInOrder(P, day, items, waits, now, here, factor, order) {
     if (x.after && pins.some((f) => f.id === x.after && !placed.has(f.id))) { while (!placed.has(x.after)) placePin(nextPin()); }
     let c = fitEnd(x);
     const f = nextPin();
+    if (!fitsBefore(x, c, f) && order.strict) { placePin(f); continue; } // a hand order: keep it, just slot the booking in
     if (!fitsBefore(x, c, f)) {
       // Our next pick won't fit before the booked time: fill the gap with a later one that does,
       // rather than standing around until the booking.
@@ -447,9 +465,7 @@ export function parkScreen(ctx, arg) {
   const leaveBy = fixed ? toMin(fixed.at) - walk(P, here, fixed.z) - (fixed.k === 'show' ? 15 : 5) : null;
   const goNow = fixed && (leaveBy - now <= 10 || !best.length);
   const sim = simulate(P, day, items, waits, now, here, factor);
-  let saved = [];
-  try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
-  const order = useOrder(day, saved, () => smartOrder(P, day, items, waits, now, here, factor));
+  const order = useOrder(day, meta, () => smartOrder(P, day, items, waits, now, here, factor));
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
   lastOrder = rows.filter((x) => !x.pin).map((x) => x.x.id);
   // What's close to where we are, nearest first.
@@ -804,9 +820,7 @@ export function dayPlan(T, date, todayStr) {
   const now = preview || real < opens ? opens : real;
   const here = (!preview && meta.here) || day.start || Object.keys(P.zones)[0];
   const factor = crowd(items, waits, now);
-  let saved = [];
-  try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
-  const order = useOrder(day, saved, () => smartOrder(P, day, items, waits, now, here, factor));
+  const order = useOrder(day, meta, () => smartOrder(P, day, items, waits, now, here, factor));
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
   return { P, day, date, items, rows, here, now, preview, walkMin: (a, b) => walk(P, a, b) };
 }

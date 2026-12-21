@@ -1,4 +1,4 @@
-import { dayPlan, markItem, mapWaits, toMin, clock, bookItem } from './park.js';
+import { dayPlan, markItem, mapWaits, toMin, clock, bookItem, readOrder, setNext, setHand } from './park.js';
 import { fastPlan, readFp, yen, whenText, TDR_APP } from './disney-fastpass.js';
 import * as S from './shared.js';
 import { catalog } from './disney-catalog.js';
@@ -369,8 +369,8 @@ export async function mountExplorer(root, ctx, assets) {
     return `<div class="dx-fpform"><p>🎟 <b>${esc(r.x.t)}</b>: what time did the app give us?</p><label>From <input type="time" name="fpa" value="${hm(at)}"></label><label>Until <input type="time" name="fpw" value="${hm(r.x.win && r.got ? toMin(r.x.win) : at + 60)}"></label><div>${button('fpsave', 'Save', 'y')}${button('fpcancel', 'Cancel')}${r.got ? button('fpdel', 'Not bought') : ''}</div></div>`;
   }
   function wholeDay() {
-    let handNext = null;
-    try { const id = JSON.parse(meta.order || '[]')[0]; handNext = id ? plan.items.find((x) => x.id === id && !x.st) : null; } catch { handNext = null; }
+    const own = readOrder(meta);
+    const handNext = own.next ? plan.items.find((x) => x.id === own.next && !x.st) : null;
     const doneRows = rows.filter((r) => r.planned && r.x.st === 'done');
     const dropped = rows.filter((r) => r.planned && r.x.st && r.x.st !== 'done');
     const total = doneRows.length + seq.length;
@@ -383,7 +383,7 @@ export async function mountExplorer(root, ctx, assets) {
     };
     const row = (r, n, cls = '') =>
       `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' || cls === 'late' ? '' : slot(r) ? clock(r === next ? Math.max(plan.now + r.walk, r.at ?? 0) : slot(r).start) : ''}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
-    return `${fpForm()}${handNext ? `<p class="dx-own">${esc(handNext.t)} was picked by hand to go next. The rest of the day plans itself. ${button('replan', '🔄 Let the app choose next')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
+    return `${fpForm()}${own.hand ? `<p class="dx-own">You've set the order with ▲▼. Fast passes, skips and closed rides still sort themselves. ${button('replan', '🔄 Let the app plan the day')}</p>` : handNext ? `<p class="dx-own">${esc(handNext.t)} was picked by hand to go next. The rest of the day plans itself. ${button('replan', '🔄 Let the app choose next')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
  ${fpSection()}
  ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
  <div class="dx-nowline">${plan.preview ? 'Plan starts ' + clock(plan.now) : 'Now ' + clock(plan.now)}</div>
@@ -392,7 +392,7 @@ export async function mountExplorer(root, ctx, assets) {
    const items = [...buys, ...seq.map((r, i) => ({ at: slot(r) ? slot(r).start : Infinity, r, i }))].sort((p, q) => p.at - q.at || (p.a ? -1 : 1));
    return items.map(({ at, a, r, i }) => a
      ? `<div class="dx-buy"><b>🎟</b><span class="t">${clock(at)}</span><span class="nm">Buy ${esc(a.x.t)} fast pass<small>Reminder 5 min before</small></span></div>`
-     : row(r, i + 1, r === next ? 'next' : '') + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>';
+     : (r.pin ? row(r, i + 1, r === next ? 'next' : '') : `<div class="dx-dayw${s.moved === r.i ? ' moved' : ''}">${row(r, i + 1, r === next ? 'next' : '')}<span class="dx-mv">${button('mvup', '▲', 'up').replace('data-act="mvup"', `data-act="mvup" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} earlier"`)}${button('mvdn', '▼', 'dn').replace('data-act="mvdn"', `data-act="mvdn" data-row="${r.i}" aria-label="Move ${esc(r.x.t)} later"`)}</span></div>`) + (i === 0 ? ideaCard() : '')).join('') || '<p>Nothing left on our list. Try All rides.</p>';
  })()}
  ${later.length ? `<div class="dx-sec">Won't fit today (tap to look)</div>${later.map((r) => row(r, '–', 'late')).join('')}` : ''}
  ${dropped.length ? `<div class="dx-sec">Dropped from the plan</div>${dropped.map((r) => row(r, '–', 'past')).join('')}` : ''}
@@ -488,13 +488,24 @@ export async function mountExplorer(root, ctx, assets) {
       s.target = null;
       ctx.render();
       return;
+    } else if (a === 'mvup' || a === 'mvdn') {
+      // Move a ride up or down the day; the new order sticks (a hand order).
+      const movable = ordered.filter((o) => o && !o.pin && !o.x.st);
+      const i = movable.findIndex((o) => o.i === +el.dataset.row);
+      const j = a === 'mvup' ? i - 1 : i + 1;
+      if (i >= 0 && j >= 0 && j < movable.length) {
+        [movable[i], movable[j]] = [movable[j], movable[i]];
+        setHand(date, movable.map((o) => o.x.id));
+      }
+      s.moved = +el.dataset.row;
+      ctx.render();
+      return;
     } else if (a === 'nope') {
       s.nope[rows[+el.dataset.row].x.id] = Date.now() + 20 * 60000;
     } else if (a === 'swap') {
       const r = rows[+el.dataset.row];
       s.target = r.x.id;
-      const ids = ordered.filter((o) => !o.pin && o !== r).map((o) => o.x.id);
-      S.setParkMeta(date, 'order', JSON.stringify([r.x.id, ...ids]));
+      setNext(date, r.x.id);
       s.id = null;
       s.level = 0;
       ctx.render();
@@ -555,8 +566,7 @@ export async function mountExplorer(root, ctx, assets) {
       if (a === 'go') {
         s.target = x.id;
         if (!pin && shown !== next && !shown.blocked) {
-          const ids = ordered.filter((r) => !r.pin && r.x.id !== x.id).map((r) => r.x.id);
-          S.setParkMeta(date, 'order', JSON.stringify([x.id, ...ids]));
+          setNext(date, x.id);
         }
         const line = route || [here.point, shown.pos.point];
         const xs = line.map((p) => p[0]),

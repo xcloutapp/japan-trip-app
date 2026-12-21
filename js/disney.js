@@ -274,7 +274,7 @@ function homeScreen(ctx, date, day, phase, top) {
     const plan = dayPlan(T, date, today());
     const r = plan && plan.rows[0];
     body = r ? `<a class="dd-big green" href="#/disney/${date}.map">
-        <span class="dd-kicker dark">Next up · ${esc(clock(r.start))}</span><b>${esc(r.x.t)}</b>
+        <span class="dd-kicker dark">Next up</span><b>${esc(r.x.t)}</b>
         <span>${esc(nextLine(plan, r))}</span>
         <span class="dd-go">${MAP_PIN} Show me on the map</span></a>
       ${fastSteps(ctx, date, plan)}${dayList(ctx, date, plan)}`
@@ -351,7 +351,7 @@ function dayList(ctx, date, plan) {
       .sort((a, b) => a.at - b.at || (a.buy ? -1 : 1))
       .map(({ at, buy, r, i }) => buy
         ? `<div class="dd-dr buy"><i>🎟</i><span class="t">${esc(clock(at))}</span><span class="n">Buy ${esc(buy.x.t)} fast pass<em>reminder 5 min before</em></span><a class="dd-tdr sm" href="${DISNEY_APP}" target="_blank" rel="noopener">Open app</a></div>`
-        : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${esc(clock(r.start))}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span></a>`).join('')}
+        : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${r.pin && r.x.at ? esc(clock(toMin(r.x.at))) : `🚶${r.walk || 0}m`}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span>${r.x.k === 'show' || r.pin ? '' : `<span class="w">${r.wait}m</span>`}</a>`).join('')}
     ${late.length ? `<p class="dd-sub">Won't fit today: ${late.map((r) => esc(r.x.t)).join(', ')}.</p>` : ''}
     ${skipped.length ? `<p class="dd-sub dd-skiph">Dropped from the plan</p>${skipped.map((x) => `<a class="dd-dr past skip" href="#/disney/${date}.plan"><i>–</i><span class="t"></span><span class="n">${esc(x.t)}</span></a>`).join('')}` : ''}
     <a class="dd-btn" href="#/disney/${date}.plan">Open the whole day on the map</a></div>`;

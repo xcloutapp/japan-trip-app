@@ -130,7 +130,7 @@
   font-weight: 800;
 }
 .dx-tools {
-  width: 158px;
+  width: 200px;
   margin-left: auto;
 }
 .dx-tools button:nth-last-child(-n + 2) {
@@ -1094,4 +1094,94 @@
   color: #7a3f06 !important;
   font-weight: 900;
   font-size: 12.5px;
+}
+.dx-dayw .dx-go {
+  flex: none;
+  min-width: 44px;
+  height: 40px;
+  margin-left: 4px;
+  border-radius: 12px !important;
+  background: #1856c7 !important;
+  color: #fff !important;
+  font-weight: 900;
+  font-size: 14px;
+}
+.dd-dr .w {
+  flex: none;
+  font-weight: 900;
+  font-size: 13px;
+  color: #44546c;
+}
+
+/* Toilets (🚻 in the map tools) */
+.dx-loos {
+  margin-top: 6px;
+  padding: 8px 10px 10px;
+}
+.dx-loos[hidden] {
+  display: none;
+}
+.dx-looh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.dx-loos .dx-loox {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #eef1f6;
+  font-size: 18px;
+}
+.dx-loos > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #f3f6fb;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+}
+.dx-loos > button span {
+  flex: 1;
+}
+.dx-loos > button b {
+  flex: none;
+}
+.dx-loos > button.on {
+  background: #105ce5;
+  color: #fff;
+}
+.dx-loos small {
+  display: block;
+  margin-top: 6px;
+  color: #56657c;
+}
+.dx-pins .dx-loo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 38px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #105ce5;
+  font-size: 18px;
+}
+.dx-pins .dx-loo.on {
+  background: #105ce5;
+}
+.dx-loos .dx-looback {
+  margin-top: 2px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #eef1f6;
+  font-weight: 800;
 }

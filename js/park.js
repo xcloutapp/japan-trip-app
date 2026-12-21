@@ -337,11 +337,24 @@ function smartOrder(P, day, items, waits, now, here, factor) {
   return [...ids, ...rest];
 }
 
+// Disney days: a ride picked by hand ("Go here next", "Swap it in") only sets what's next.
+// Everything after it is planned fresh each time, so fast passes, skips and closed rides re-order the day.
+// Other parks keep a whole order dragged by hand.
+function useOrder(day, saved, auto) {
+  if (!saved.length) return auto();
+  if (day.park !== 'tds' && day.park !== 'tdl') return saved;
+  const rest = auto();
+  return [saved[0], ...rest.filter((id) => id !== saved[0])];
+}
+
 // Times for the list in our order. Things with a set time stay pinned at that time;
 // anything that would make us late for one moves after it.
 function planInOrder(P, day, items, waits, now, here, factor, order) {
   const flex = order.map((id) => items.find((x) => x.id === id)).filter((x) => x && !x.st && !isPinned(x));
   items.filter((x) => !x.st && !isPinned(x) && !flex.includes(x)).forEach((x) => flex.push(x));
+  // A ride the live feed says is closed or down right now goes to the end, in case it opens again.
+  const shut = flex.filter((x) => closed(waits, x));
+  if (shut.length) { const open = flex.filter((x) => !shut.includes(x)); flex.length = 0; flex.push(...open, ...shut); }
   const pins = items.filter((x) => !x.st && isPinned(x)).sort((a, b) => toMin(a.at) - toMin(b.at));
   const placed = new Set();
   const rows = [];
@@ -436,7 +449,7 @@ export function parkScreen(ctx, arg) {
   const sim = simulate(P, day, items, waits, now, here, factor);
   let saved = [];
   try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
-  const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
+  const order = useOrder(day, saved, () => smartOrder(P, day, items, waits, now, here, factor));
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
   lastOrder = rows.filter((x) => !x.pin).map((x) => x.x.id);
   // What's close to where we are, nearest first.
@@ -793,7 +806,7 @@ export function dayPlan(T, date, todayStr) {
   const factor = crowd(items, waits, now);
   let saved = [];
   try { saved = meta.order ? JSON.parse(meta.order) : []; } catch { saved = []; }
-  const order = saved.length ? saved : smartOrder(P, day, items, waits, now, here, factor);
+  const order = useOrder(day, saved, () => smartOrder(P, day, items, waits, now, here, factor));
   const rows = planInOrder(P, day, items, waits, now, here, factor, order);
   return { P, day, date, items, rows, here, now, preview, walkMin: (a, b) => walk(P, a, b) };
 }

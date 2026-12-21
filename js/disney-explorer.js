@@ -369,6 +369,8 @@ export async function mountExplorer(root, ctx, assets) {
     return `<div class="dx-fpform"><p>🎟 <b>${esc(r.x.t)}</b>: what time did the app give us?</p><label>From <input type="time" name="fpa" value="${hm(at)}"></label><label>Until <input type="time" name="fpw" value="${hm(r.x.win && r.got ? toMin(r.x.win) : at + 60)}"></label><div>${button('fpsave', 'Save', 'y')}${button('fpcancel', 'Cancel')}${r.got ? button('fpdel', 'Not bought') : ''}</div></div>`;
   }
   function wholeDay() {
+    let handNext = null;
+    try { const id = JSON.parse(meta.order || '[]')[0]; handNext = id ? plan.items.find((x) => x.id === id && !x.st) : null; } catch { handNext = null; }
     const doneRows = rows.filter((r) => r.planned && r.x.st === 'done');
     const dropped = rows.filter((r) => r.planned && r.x.st && r.x.st !== 'done');
     const total = doneRows.length + seq.length;
@@ -381,7 +383,7 @@ export async function mountExplorer(root, ctx, assets) {
     };
     const row = (r, n, cls = '') =>
       `<button type="button" class="dx-day ${cls}" data-act="pin" data-row="${r.i}"><b class="${r === next ? 'cur' : r.pin ? 'fp' : r.x.st === 'skip' ? 'skip' : ''}">${r.x.st === 'skip' ? '–' : n}</b><span class="t">${cls === 'past' || cls === 'late' ? '' : slot(r) ? clock(r === next ? Math.max(plan.now + r.walk, r.at ?? 0) : slot(r).start) : ''}</span><span class="nm">${esc(r.x.t)}${fpTag(r)}<small>${cls === 'past' ? (r.x.st === 'done' ? 'Done' : 'Skipped') : esc(plan.P.zones[r.x.z]?.[0] || '')}</small></span><span class="w">${cls === 'past' ? '' : r.label}</span></button>`;
-    return `${fpForm()}${meta.order ? `<p class="dx-own">This follows an order someone set by hand. ${button('replan', '🔄 Let the app plan the day')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
+    return `${fpForm()}${handNext ? `<p class="dx-own">${esc(handNext.t)} was picked by hand to go next. The rest of the day plans itself. ${button('replan', '🔄 Let the app choose next')}</p>` : ''}<h2>Our whole day · ${esc(plan.P.name.replace('Tokyo ', ''))}</h2><small>${doneRows.length} of ${total} done${idea ? '' : ''}</small><div class="dx-bar2"><i style="width:${total ? Math.round((100 * doneRows.length) / total) : 0}%"></i></div>
  ${fpSection()}
  ${doneRows.map((r) => row(r, '✓', 'past')).join('')}
  <div class="dx-nowline">${plan.preview ? 'Plan starts ' + clock(plan.now) : 'Now ' + clock(plan.now)}</div>

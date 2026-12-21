@@ -1341,3 +1341,9 @@ html.dd-mode, html.dd-mode body, html.dd-mode #app { background: #DDEBFF; paddin
 .used-tix > summary { list-style: none; cursor: pointer; }
 .used-tix > summary::-webkit-details-marker { display: none; }
 .used-tix .card { opacity: .75; }
+/* Disney Day <-> Messages */
+.back-fab.dd-ret { left: auto; right: max(12px, calc(50% - 248px)); padding: 0 14px; background: #FFC93C; border: 2px solid #102140; font-weight: 900; }
+.dd-msgs b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: #E8473C; color: #FFFFFF; font-size: 12px; }
+.dd-hero-bar { gap: 8px; }
+.dd-hero-bar .dd-pill { white-space: nowrap; padding: 0 12px; }
+.dd-hero-bar .dd-pill:first-child { margin-right: auto; }

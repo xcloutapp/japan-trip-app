@@ -2328,6 +2328,45 @@ async function start() {
 }
 let started = false;
 
+/* ---------- iPhone home-screen app: bottom bar stuck mid-screen ----------
+   An iPhone bug: after the keyboard closes, or after coming back from another app (like Settings),
+   iOS can keep thinking the screen is shorter than it is. Everything pinned to the bottom (the tab bar)
+   then floats halfway up the screen until the app is closed. Hiding and showing the page for one frame
+   makes iOS measure the screen again; nobody sees it because no frame is drawn in between. */
+(function keepBarAtBottom() {
+  const vv = window.visualViewport;
+  const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const tallest = {}; // tallest screen height seen, per screen width (portrait / landscape)
+  const note = () => { if (!typing() && (!tallest[innerWidth] || innerHeight > tallest[innerWidth])) tallest[innerWidth] = innerHeight; };
+  const zoomed = () => vv && vv.scale > 1.01;
+  const wrong = () => {
+    if (typing() || zoomed() || document.visibilityState !== 'visible') return false;
+    const t = tallest[innerWidth];
+    if (standalone && t && innerHeight < t - 4) return true; // page squashed after the keyboard
+    return !!(vv && (vv.height < innerHeight - 4 || vv.offsetTop > 2)); // iOS 26: view left shifted
+  };
+  let last = 0;
+  function remeasure() {
+    if (!wrong() || Date.now() - last < 1200) return;
+    last = Date.now();
+    const x = scrollX, y = scrollY, root = document.documentElement;
+    root.style.display = 'none';
+    void root.offsetHeight; // force iOS to lay the page out with nothing on it
+    root.style.display = '';
+    void root.offsetHeight;
+    window.scrollTo(x, y);
+    note();
+  }
+  const soon = (...waits) => waits.forEach((ms) => setTimeout(remeasure, ms));
+  note();
+  window.addEventListener('resize', () => { note(); soon(300); });
+  if (vv) vv.addEventListener('resize', () => soon(300));
+  document.addEventListener('focusout', () => soon(150, 700));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(250, 1000); });
+  window.addEventListener('pageshow', () => soon(250));
+  window.addEventListener('orientationchange', () => soon(500));
+})();
+
 /* ---------- boot ---------- */
 (async function boot() {
   const code = savedCode();

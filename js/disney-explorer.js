@@ -500,7 +500,7 @@ export async function mountExplorer(root, ctx, assets) {
  <div>~${r.walk} min walk · ${r.m} m · ${standby}</div>
  ${x.at ? `<p class="dx-ticket">${x.booked ? 'Premier Access' : 'Scheduled'} · ${esc(x.at)}${x.win ? ' – ' + esc(x.win) : ''}</p>` : ''}
  ${details}${reason ? `<p>${esc(reason)}</p>` : ''}
- <div class="dx-actions">${x.st ? button('undo', 'Undo ' + esc(x.st)) : (r.closed || r.blocked || (r.until != null && r.until < plan.now) ? '' : button('go', r === next || r.pin || s.target === x.id ? 'Show the way' : 'Go here next', 'primary')) + button('done', '✓ Done') + (s.level === 2 && r.planned ? button('skip', 'Skip') : '')}</div>`;
+ ${r.planned && r.closed && !x.st ? `<p class="dx-own">On our list. It's down right now, so it waits at the end and comes back into the plan when it reopens.</p>` : ''}${!r.planned && !x.st ? `<div class="dx-actions">${button('add', '＋ Add to our list', r.closed ? 'primary' : '')}</div>` : ''}<div class="dx-actions">${x.st ? button('undo', 'Undo ' + esc(x.st)) : (r.closed || r.blocked || (r.until != null && r.until < plan.now) ? '' : button('go', r === next || r.pin || s.target === x.id ? 'Show the way' : 'Go here next', 'primary')) + button('done', '✓ Done') + (s.level === 2 && r.planned ? button('skip', 'Skip') : '')}</div>`;
   }
   function zoom(factor) {
     s.scale = Math.max(0.4, Math.min(6, s.scale * factor));
@@ -617,6 +617,13 @@ export async function mountExplorer(root, ctx, assets) {
     else if (a === 'gps') {
       s.center = (fix || here.point).slice();
       if (!fix) notice = 'No GPS · approximate start';
+    } else if (a === 'add') {
+      // Add a ride we didn't pick to today's list, even while it's down. The planner slots it in.
+      const { x } = shown;
+      S.setParkItem(date, x.id, { t: x.t, z: x.z, d: x.d, k: x.k, p: 'want', cat: x.id });
+      notice = x.t + ' added to our list';
+      ctx.render();
+      return;
     } else if (['go', 'done', 'skip', 'undo'].includes(a)) {
       const { x, planned, pin } = shown;
       if (!planned) {

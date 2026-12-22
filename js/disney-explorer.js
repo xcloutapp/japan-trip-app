@@ -44,6 +44,14 @@ export async function mountExplorer(root, ctx, assets) {
   if (state.date !== date)
     state = { date, scale: 1, tilt: false, tab: plan.items.length ? 'Our list' : 'All rides', level: root.dataset.level === 'plan' ? 2 : 0, nope: {} };
   const s = state;
+  // Opened from a ride on the Disney Day list: show that ride (its pin, panel and path). Order unchanged.
+  const focus = root.dataset.focus;
+  if (focus && s.focused !== focus) {
+    s.focused = focus;
+    s.id = focus;
+    s.center = null;
+    s.level = 0;
+  }
   const waitFor = mapWaits(date, plan.now, plan.preview);
   const list = [...plan.items];
   for (const [id, [t, z]] of Object.entries(catalog[park])) {
@@ -259,6 +267,9 @@ export async function mountExplorer(root, ctx, assets) {
     for (let k = 0; k < Math.min(2, seq.length - 1); k++) trail.push(net.from(seq[k].pos.index).line(seq[k + 1].pos.index));
     if (!s.center) s.center = (fix || shown?.pos.point || gate.point).slice();
     route = shown && !shown.x.st && !shown.closed ? start.line(shown.pos.index) : null;
+    try {
+      localStorage.setItem('dx-walks', JSON.stringify({ date, at: Date.now(), m: Object.fromEntries(rows.map((r) => [r.x.id, r.walk])) }));
+    } catch {}
     // Toilets: the 3 nearest by walking; tapping one leads the path there.
     nearLoos = s.loo
       ? loos

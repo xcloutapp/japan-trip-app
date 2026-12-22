@@ -216,7 +216,7 @@ const watchUrl = (park, name) => `https://www.youtube.com/results?search_query=$
 export function disneyScreen(ctx, arg = '') {
   const { T, esc, fmt, today } = ctx;
   const days = disneyDays(T);
-  const [d0, view] = arg.split('.');
+  const [d0, view, focus] = arg.split('.');
   const date = days.includes(d0) ? d0 : days.find((d) => d >= today()) || days[0];
   if (!date) return '<div class="dd"><p class="dd-empty">No Disney days in the trip.</p></div>';
   const day = T.parks[date];
@@ -228,7 +228,7 @@ export function disneyScreen(ctx, arg = '') {
   if (v === 'list') return listScreen(ctx, date, day, phase);
   if (v === 'spin') return spinScreen(ctx, date);
   if (v === 'classic') return mapScreen(ctx, date, day);
-  if (v === 'map' || v === 'plan') return `<main class="dx" data-date="${date}" data-level="${v}"><a href="#/disney/${date}.classic">Loading park… Open classic map</a></main>`;
+  if (v === 'map' || v === 'plan') return `<main class="dx" data-date="${date}" data-level="${v}"${focus ? ` data-focus="${esc(focus)}"` : ''}><a href="#/disney/${date}.classic">Loading park… Open classic map</a></main>`;
   return homeScreen(ctx, date, day, phase, top);
 }
 
@@ -335,6 +335,15 @@ function syncRemind(date, plan) {
 }
 
 // The whole day on the first screen: done (greyed), now, what's next, what won't fit.
+// Walk minutes from where we are, as the park map last worked them out (same paths, same start),
+// so the list and the map agree. Falls back to the planner's rough estimate.
+function walkNow(date, r) {
+  try {
+    const w = JSON.parse(localStorage.getItem('dx-walks') || 'null');
+    if (w && w.date === date && Date.now() - w.at < 3 * 3600000 && w.m[r.x.id] != null) return w.m[r.x.id];
+  } catch {}
+  return r.walk || 0;
+}
 function dayList(ctx, date, plan) {
   const { esc } = ctx;
   syncRemind(date, plan);
@@ -351,7 +360,7 @@ function dayList(ctx, date, plan) {
       .sort((a, b) => a.at - b.at || (a.buy ? -1 : 1))
       .map(({ at, buy, r, i }) => buy
         ? `<div class="dd-dr buy"><i>🎟</i><span class="t">${esc(clock(at))}</span><span class="n">Buy ${esc(buy.x.t)} fast pass<em>reminder 5 min before</em></span><a class="dd-tdr sm" href="${DISNEY_APP}" target="_blank" rel="noopener">Open app</a></div>`
-        : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map"><i>${i + 1}</i><span class="t">${r.pin && r.x.at ? esc(clock(toMin(r.x.at))) : `🚶${r.walk || 0}m`}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span>${r.x.k === 'show' || r.pin ? '' : `<span class="w">${r.wait}m</span>`}</a>`).join('')}
+        : `<a class="dd-dr${i === 0 ? ' next' : ''}" href="#/disney/${date}.map.${esc(r.x.id)}"><i>${i + 1}</i><span class="t">${r.pin && r.x.at ? esc(clock(toMin(r.x.at))) : `🚶${walkNow(date, r)}m`}</span><span class="n">${esc(r.x.t)}${tag(r.x)}</span>${r.x.k === 'show' || r.pin ? '' : `<span class="w">${r.wait}m</span>`}</a>`).join('')}
     ${late.length ? `<p class="dd-sub">Won't fit today: ${late.map((r) => esc(r.x.t)).join(', ')}.</p>` : ''}
     ${skipped.length ? `<p class="dd-sub dd-skiph">Dropped from the plan</p>${skipped.map((x) => `<a class="dd-dr past skip" href="#/disney/${date}.plan"><i>–</i><span class="t"></span><span class="n">${esc(x.t)}</span></a>`).join('')}` : ''}
     <a class="dd-btn" href="#/disney/${date}.plan">Open the whole day on the map</a></div>`;

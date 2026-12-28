@@ -73,7 +73,7 @@ export function ideasScreen(ctx, arg) {
   const city = cityFor(ctx, searchDate);
   let list = S.ideas();
   if (date) list = list.filter((x) => x.date === date || !x.date);
-  else if (!past.show) list = list.filter((x) => !x.date || x.date >= t);
+  else if (!past.show && t <= all[all.length - 1]) list = list.filter((x) => !x.date || x.date >= t);
   if (tagFilter) list = list.filter((x) => (x.tags || []).includes(tagFilter));
   const count = (d) => S.ideas().filter((x) => x.date === d).length;
   return `<div class="screen ideas-screen">

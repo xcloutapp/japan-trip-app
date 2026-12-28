@@ -27,7 +27,7 @@ const wday = (iso) => WD[new Date(`${iso}T12:00:00`).getDay()];
 // (on every screen) until the app is next opened.
 export const past = { show: false };
 export function shownDays(all, t, keep) {
-  if (past.show) return all;
+  if (past.show || t > all[all.length - 1]) return all; // trip over: show every day again
   const left = all.filter((d) => d >= t || d === keep);
   return left.length ? left : all;
 }

@@ -403,6 +403,8 @@ function newMessages(n) {
   return `<div class="section"><p class="h2">New messages <span class="fam-n">${n}</span></p><div class="list">${list.map((m) => `<a class="lrow msg" href="#/chat/${m.chat || 'family'}"><span class="grow"><b style="color:${nameColour(m.from)}">${m.chat ? '🔒 ' : ''}${esc(m.from)}${m.chat && chatPeople(m.chat).length > 2 ? ` in ${esc(chatName(m.chat))}` : ''}</b><small>${esc(cut(textOf(m)))}</small></span><span class="flag">${timeStr(m.at)}</span></a>`).join('')}${n > 3 ? `<a class="lrow" href="#/chat"><span class="grow"><b>${n - 3} more</b></span>${I.chevron(16)}</a>` : ''}</div></div>`;
 }
 
+// Once the trip is over every day is "past", so all days and tickets show again, with no Past button.
+const tripOver = () => today() > T.end;
 const isGrownUp = () => !!S.parent() || (T.parents || []).includes(S.me());
 
 // Your own ticket for today, or the next one with your seat, so it is one tap from opening the app.
@@ -466,7 +468,7 @@ function trip() {
   const list = T.journeys.filter((j) => !f.kinds || f.kinds.includes(j.kind));
   const t = today();
   const allDates = [...new Set(list.map((j) => j.date))];
-  const dates = past.show ? allDates : allDates.filter((d) => d >= t);
+  const dates = past.show || tripOver() ? allDates : allDates.filter((d) => d >= t);
   const pastN = allDates.length - dates.length;
   const groups = dates.map((d) => {
     const js = list.filter((j) => j.date === d);
@@ -484,7 +486,7 @@ function trip() {
     ${header('Getting around', `${T.journeys.length} journeys · ${todo} still to book`, 'var(--blue)')}
     <div class="section" style="padding-bottom:0"><a class="card card-link money-link" href="#/days"><span class="money-icon" style="background:#0E7FA0">🗾</span><span class="grow"><span class="title" style="display:block">Day by day, with maps</span><span class="sub" style="display:block">Where we are each day, and our plans</span></span>${I.chevron()}</a>${bagsLink('Where the suitcases are each day, and sending them ahead')}</div>
     ${T.transportNote ? `<div class="section" style="padding-bottom:0"><a class="note note-green card-link" href="#/taxis"><span style="flex-shrink:0">${I.kindTile('van', 44)}</span><div class="grow"><p class="title">${esc(T.transportNote.title)}</p><p>${esc(T.transportNote.text)}</p></div><span class="note-go">${I.chevron(18)}</span></a></div>` : ''}
-    <div class="day-tools">${pastN || past.show ? `<button type="button" class="chip" data-act="show-past" aria-pressed="${past.show}">${past.show ? 'Hide past days' : `Show ${pastN} past day${pastN > 1 ? 's' : ''}`}</button>` : ''}<button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
+    <div class="day-tools">${!tripOver() && (pastN || past.show) ? `<button type="button" class="chip" data-act="show-past" aria-pressed="${past.show}">${past.show ? 'Hide past days' : `Show ${pastN} past day${pastN > 1 ? 's' : ''}`}</button>` : ''}<button type="button" class="chip" data-act="open-all">Expand all</button><button type="button" class="chip" data-act="close-all">Collapse all</button></div>
     <div class="section stack" style="padding-top:6px">${groups || '<p class="empty">Nothing here.</p>'}</div>
     <div class="end-space"></div>
   </div>`;
@@ -882,8 +884,8 @@ function tickets() {
   const t = today();
   const all = [...T.tickets.map((k) => ({ date: k.date, html: `<a class="card tk card-link" href="#/ticket/${k.id}">${I.kindTile(k.kind, 56)}<div class="grow"><p class="eyebrow">${fmt(k.date)}</p><p class="title" style="margin-top:2px">${esc(k.title)}</p>${k.refs && k.refs[0] ? `<p class="ref-line">${esc(k.refs[0].value)}</p>` : `<p class="sub">${esc(k.detail)}</p>`}${k.print && k.date >= t ? `<span class="print-flag">${I.printer()} Print before we go</span>` : ''}${addedCount(k)}</div>${I.chevron()}</a>` })), ...addedCards()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   // Tickets for days that have passed are used: they sit in a folded list at the bottom.
-  const coming = all.filter((x) => !x.date || x.date >= t);
-  const used = all.filter((x) => x.date && x.date < t);
+  const coming = tripOver() ? all : all.filter((x) => !x.date || x.date >= t);
+  const used = tripOver() ? [] : all.filter((x) => x.date && x.date < t);
   const todo = toBook().filter((b) => b.journey.date >= t);
   const nights = T.hotels.reduce((n, h) => n + daysBetween(h.checkIn, h.checkOut), 0);
   return `<div class="screen">
